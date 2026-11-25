@@ -149,7 +149,7 @@ describe('App – tour reset vs. a signed-in player', () => {
   const me = { uid: 'me', email: 'ann@example.com', emailVerified: true, displayName: 'Ann Lee' }
   const profileDoc = (over = {}) => ({ id: 'me', name: 'Ann Lee', email: 'ann@example.com', onboarded: true, crewRank: 'Enlisted', loginHistory: [], ...over })
   const snapshot = (docs) => ({ forEach: (fn) => Object.entries(docs).forEach(([id, data]) => fn({ id, data: () => data })), docChanges: () => [] })
-  const listenerFor = (name) => onSnapshot.mock.calls.find(([ref]) => ref.name === name)?.[1]
+  const listenerFor = (name) => onSnapshot.mock.calls.find(([ref]) => ref.name === name)?.findLast((a) => typeof a === 'function')
 
   it("does not write the player's old onboarded:true back over an admin's reset when they save their profile (regression)", async () => {
     onAuthStateChanged.mockImplementation((_a, cb) => { cb(me); return () => {} })

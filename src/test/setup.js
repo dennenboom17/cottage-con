@@ -23,6 +23,9 @@ vi.mock('firebase/firestore', () => ({
   getFirestore: vi.fn(() => ({ name: 'test-db' })),
   doc: vi.fn((db, col, id) => ({ col, id })),
   collection: vi.fn((db, name) => ({ name })),
+  // a query keeps its collection's name, so tests still find the listener by collection
+  query: vi.fn((ref) => ref),
+  where: vi.fn((field, op, value) => ({ field, op, value })),
   setDoc: vi.fn(async () => {}),
   getDoc: vi.fn(async () => ({ exists: () => false, data: () => ({}) })),
   deleteDoc: vi.fn(async () => {}),

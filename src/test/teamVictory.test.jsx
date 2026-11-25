@@ -559,7 +559,7 @@ describe('App: team victory', () => {
   const me = { uid: 'me', email: 'mia@example.com', emailVerified: true, displayName: 'Mia' }
   const profileDoc = (over = {}) => ({ id: 'me', name: 'Mia', email: 'mia@example.com', onboarded: true, crewRank: 'Enlisted', loginHistory: [], ...over })
   const snapshot = (docs) => ({ forEach: (fn) => Object.entries(docs).forEach(([id, data]) => fn({ id, data: () => data })), docChanges: () => [] })
-  const listenerFor = (name) => onSnapshot.mock.calls.find(([ref]) => ref.name === name)?.[1]
+  const listenerFor = (name) => onSnapshot.mock.calls.find(([ref]) => ref.name === name)?.findLast((a) => typeof a === 'function')
   const players = {
     me: profileDoc({ narrativeRole: 'rebel_arms_buyer', isAdmin: true }),
     d: { id: 'd', name: 'Dev', narrativeRole: 'arms_dealer' },

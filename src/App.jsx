@@ -6,7 +6,7 @@ import {
   signOut, updateProfile, sendPasswordResetEmail, sendEmailVerification,
 } from "firebase/auth";
 import {
-  getFirestore, doc, setDoc, getDoc, deleteDoc,
+  getFirestore, doc, setDoc, getDoc, deleteDoc, query, where,
   collection, onSnapshot,
 } from "firebase/firestore";
 import {
@@ -1291,7 +1291,10 @@ export const avColor     = (n="") => AV_COLORS[(n.charCodeAt(0)||0)%AV_COLORS.le
 export const uid         = ()     => Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 export const fsSet = (col,id,data) => setDoc(doc(db,col,id), data, {merge:true});
 export const fsDel = (col,id)      => deleteDoc(doc(db,col,id));
-export const subCol = (name,set)   => onSnapshot(collection(db,name), s=>{const d={};s.forEach(x=>d[x.id]=x.data());set(d,s.metadata);});
+export const subCol = (name,set,opts) => {
+  const onNext = s=>{const d={};s.forEach(x=>d[x.id]=x.data());set(d,s.metadata);};
+  return opts ? onSnapshot(collection(db,name), opts, onNext) : onSnapshot(collection(db,name), onNext);
+};
 export const sumAmount = list      => list.reduce((s,r)=>s+(parseFloat(r.amount)||0),0);
 
 // ── Image upload hook with size validation ────────────────────────────────────
@@ -2241,6 +2244,27 @@ export function detectCategory(weight, minP, maxP) {
 
 // ── Image compression — resizes and re-encodes to JPEG before saving ──────────
 // Reduces typical phone photos from 3-8 MB down to ~150-300 KB
+const NOTIF_LOOKBACK = 10*60*1000; // 10 min
+
+// Profile pictures are only ever shown as small avatars, but they live inside the user doc, so every crew member downloads
+// everyone's picture on every load (and again whenever that person's doc changes, e.g. on each sign-in). Keep them small.
+export const PROFILE_PHOTO_DIM = 256;
+export const PROFILE_PHOTO_MAX_CHARS = 60000; // ~45 KB; a data-URL picture longer than this gets shrunk
+// Returns a smaller copy of a data-URL picture, or the picture unchanged (not a data URL, already small, or shrinking failed,
+// didn't help or took too long).
+export async function shrinkProfilePhoto(picture, compress = compressImage, timeoutMs = 10000){
+  if(typeof picture!=="string" || !picture.startsWith("data:image/") || picture.length<=PROFILE_PHOTO_MAX_CHARS) return picture;
+  let timer;
+  try{
+    const small = await Promise.race([
+      compress(picture, PROFILE_PHOTO_DIM, 0.8),
+      new Promise(r=>{ timer=setTimeout(()=>r(null), timeoutMs); }),
+    ]);
+    return typeof small==="string" && small.startsWith("data:image/") && small.length<picture.length ? small : picture;
+  }catch{ return picture; }
+  finally{ clearTimeout(timer); }
+}
+
 function compressImage(dataUrl, maxDim = 1200, quality = 0.72) {
   return new Promise((resolve, reject) => {
     const img = new Image();
@@ -2387,6 +2411,12 @@ export default function App(){
         };
         fsSet("users",user.uid,{...data,...loginUpdate});
         setProfile({...data,...loginUpdate});
+        // Pictures saved before they were kept small: shrink your own, once, in the background
+        shrinkProfilePhoto(data.picture).then(picture=>{
+          if(picture===data.picture) return;
+          fsSet("users",user.uid,{picture});
+          setProfile(p=>p?{...p,picture}:p);
+        });
         { const t = landingTarget(); setView(t.view, {replace:true, section:t.section}); }
 
       } else setView("setup");
@@ -2403,13 +2433,15 @@ export default function App(){
       subCol("food",       setFood),
       subCol("supplies",   setSupplies),
       subCol("voyageMenu", setVoyageMenu),
-      subCol("deckHands",  (d,meta)=>{ setDeckHands(d); if(!meta?.fromCache) setDeckHandsLoaded(true); }),
+      subCol("deckHands",  (d,meta)=>{ setDeckHands(d); if(!meta?.fromCache) setDeckHandsLoaded(true); }, {includeMetadataChanges:true}),
       subCol("receipts",   setReceipts),
       subCol("itinerary",  setItinerary),
       subCol("suspectScores", setSuspectScores),
       subCol("missionClaims", setMissionClaims),
       subCol("settings",   d=>{setCostSettings(d?.costCalc||{});setItinMeta(d?.itinMeta||{});setTeamSettings(d?.teamVictory||{});}),
-      onSnapshot(collection(db,"notifications"), s=>{
+      // Only notifications from the last few minutes (the margin allows for clock differences between devices); the full
+      // history used to be downloaded on every load just to be skipped
+      onSnapshot(query(collection(db,"notifications"), where("createdAt",">=",Date.now()-NOTIF_LOOKBACK)), s=>{
         // Listen for new notifications and show in-app toast for current user.
         // The first snapshot is the existing history — only toast for notifications that arrive afterwards.
         if(!notifHistoryLoaded){ notifHistoryLoaded=true; return; }
@@ -2435,14 +2467,18 @@ export default function App(){
   const doRegister=async(email,pw,name,dietary,picture)=>{
     const cred=await createUserWithEmailAndPassword(auth,email,pw);
     await updateProfile(cred.user,{displayName:name});
-    const prof={id:cred.user.uid,name,email,dietary,picture:picture||"",crewRank:"Enlisted",createdAt:Date.now(),onboarded:false};
+    const prof={id:cred.user.uid,name,email,dietary,picture:await shrinkProfilePhoto(picture||""),crewRank:"Enlisted",createdAt:Date.now(),onboarded:false};
     await setDoc(doc(db,"users",cred.user.uid),prof);
     setProfile(prof); { const t = landingTarget(); setView(t.view, {replace:true, section:t.section}); }
     showToast(`All aboard, ${name.split(" ")[0]}! ⚙️`);
   };
   const doLogin  = (email,pw)=>signInWithEmailAndPassword(auth,email,pw);
   const doLogout = async()=>{ await signOut(auth); clearViewHash(); setView("login"); };
-  const doUpdateProfile = async u=>{ await fsSet("users",authUser.uid,u); setProfile(u); showToast("Captain's log updated! ⚙️"); };
+  const doUpdateProfile = async u=>{
+    const picture=await shrinkProfilePhoto(u.picture);
+    const p=picture===u.picture?u:{...u,picture};
+    await fsSet("users",authUser.uid,p); setProfile(p); showToast("Captain's log updated! ⚙️");
+  };
   const doLogGamePlayed = async (uid, gameName) => {
     const u = users[uid]||{};
     const played = u.gamesPlayed||[];

@@ -249,7 +249,7 @@ describe('admin rights come from the admin flag, in the whole app', () => {
   const me = { uid: 'me', email: 'mia@example.com', emailVerified: true, displayName: 'Mia' }
   const doc = (id, name, over = {}) => ({ id, name, email: `${name.toLowerCase()}@example.com`, onboarded: true, crewRank: 'Enlisted', loginHistory: [], ...over })
   const snapshot = (docs) => ({ forEach: (fn) => Object.entries(docs).forEach(([id, data]) => fn({ id, data: () => data })), docChanges: () => [] })
-  const listenerFor = (name) => onSnapshot.mock.calls.find(([ref]) => ref.name === name)?.[1]
+  const listenerFor = (name) => onSnapshot.mock.calls.find(([ref]) => ref.name === name)?.findLast((a) => typeof a === 'function')
 
   async function openGalley(crew) {
     onAuthStateChanged.mockImplementation((_a, cb) => { cb(me); return () => {} })
