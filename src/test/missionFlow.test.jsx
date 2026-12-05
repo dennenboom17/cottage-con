@@ -36,6 +36,7 @@ async function openApp({ claims = {} } = {}) {
   act(() => {
     listenerFor('users')(snapshot(crew))
     listenerFor('missionClaims')(snapshot(claims))
+    listenerFor('settings')(snapshot({})) // no trip saved: the default one, once the server has said so
   })
 }
 

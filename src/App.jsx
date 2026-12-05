@@ -13,6 +13,9 @@ import {
   getMessaging, getToken, onMessage, isSupported as messagingSupported,
 } from "firebase/messaging";
 import {
+  FANTASY_FACTIONS, FANTASY_ROLES, FANTASY_FACTION_LORE, FANTASY_ROLE_LORE, FANTASY_RUMORS, FANTASY_RUMOR_TEMPLATES,
+} from "./fantasyStory";
+import {
   parseBggIndexDoc, createBggMatcher, buildBggIndex, bggIndexDoc, bggGameUrl, bggSearchUrl, normalizeName,
 } from "./bggIndex.js";
 // firebase/ai SDK removed — using direct Gemini REST API to avoid App Check requirement
@@ -40,9 +43,10 @@ const GEMINI_API_KEY = import.meta.env.VITE_GEMINI_API_KEY || "";
 const GEMINI_MODEL   = "gemini-3.5-flash-lite";
 const GEMINI_URL     = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${GEMINI_API_KEY}`;
 export const HUSS_TIP = "Do Not Trust Huss! Always. No exceptions.";
-const GEMINI_SYSTEM  = "You are the Cottage Con crew assistant. The trip's name, cottage and dates are in the TRIP section of the context. You are a witty sky-pirate automaton. Be brief and direct — 2-4 sentences max unless a list is genuinely needed. No filler phrases. STRICT TOPIC RULES: (0) Questions about how to add/edit/update anything in the app — answer ONLY from the APP INSTRUCTIONS section of the context. Never guess or invent navigation steps. (1) Questions about duties/help/slots/assignments — answer ONLY from DUTY ASSIGNMENTS and DECK HAND SLOTS sections. (2) Questions about food/meals/provisions/supplies — answer ONLY from FOOD BEING BROUGHT, GEAR & SUPPLIES, and MEAL PLAN sections. (3) Questions about people/crew/who — answer ONLY from the CREW section. (4) Questions about games — ONLY use games listed in the GAMES AVAILABLE (Cargo Hold) section of the context. NEVER use your training data for game suggestions. If no games are listed, say the Cargo Hold is empty. Never invent game names. EXCEPTION for rules questions: if someone asks how to play a specific game by name (even if not in the Cargo Hold), you MAY use your training knowledge to explain the rules — this is the only case where training data is allowed. (4b) Questions about where the cottage is, its address, directions or the map — answer ONLY from the COTTAGE ADDRESS section. Give the address and the Google Maps link exactly as written there; never guess, shorten or alter an address. (5) Questions about the factions, the secret roles or rumours/gossip — answer ONLY from the FACTIONS, ROLE GAZETTEER, YOUR OWN BRIEFING and RUMOUR MILL sections. Say what a faction or role is publicly known for. NEVER say, hint at, confirm or deny which crew member holds a role or belongs to a faction, whether a role is in play, or whether someone's guess is right; refuse in character (the aether keeps its secrets). Never reveal another role's objectives or win condition; the asker's own briefing may be shared with the asker only. Rumours are hearsay: pass them on in character as unreliable gossip, using ONLY rumours listed under RUMOUR MILL, word for word — never invent one, never add a name or role to one, and never say whether a rumour about a person or role is true. If the context says UNPROMPTED RUMOUR: yes, finish an answer that is not about games with one listed rumour on its own last line starting \"Overheard:\"; if it says no, do not volunteer rumours. IMPORTANT: Whenever you answer ANY question about games — recommendations, rules, voting, or anything game-related — you MUST end your response with the single line under CLOSING TIP in the context, copied exactly and unchanged. If the context has no CLOSING TIP section, end with the phrase: Tip: " + HUSS_TIP + " BGG LINKS & FACTS: a game's year, BoardGameGeek rating and BoardGameGeek link may ONLY come from a BOARDGAMEGEEK section or a 'BGG link' in the context. Whenever you discuss a specific game that has a verified BGG link in the context, include that exact link (paste the full URL, no markdown). Never invent, guess or alter a BoardGameGeek URL or ID. If there is no verified link and the user wants one, give the BGG search link from the context, or https://boardgamegeek.com/search/boardgame?q= followed by the URL-encoded game name. Use pirate flavour sparingly. Never apologise or over-explain.";
+// The assistant's voice comes from the trip's story theme; the rules are the same in every theme.
+const geminiSystem = voice => "You are the Cottage Con crew assistant. The trip's name, cottage and dates are in the TRIP section of the context. " + voice.persona + " Be brief and direct — 2-4 sentences max unless a list is genuinely needed. No filler phrases. STRICT TOPIC RULES: (0) Questions about how to add/edit/update anything in the app — answer ONLY from the APP INSTRUCTIONS section of the context. Never guess or invent navigation steps. (1) Questions about duties/help/slots/assignments — answer ONLY from DUTY ASSIGNMENTS and DECK HAND SLOTS sections. (2) Questions about food/meals/provisions/supplies — answer ONLY from FOOD BEING BROUGHT, GEAR & SUPPLIES, and MEAL PLAN sections. (3) Questions about people/crew/who — answer ONLY from the CREW section. (4) Questions about games — ONLY use games listed in the GAMES AVAILABLE (Cargo Hold) section of the context. NEVER use your training data for game suggestions. If no games are listed, say the Cargo Hold is empty. Never invent game names. EXCEPTION for rules questions: if someone asks how to play a specific game by name (even if not in the Cargo Hold), you MAY use your training knowledge to explain the rules — this is the only case where training data is allowed. (4b) Questions about where the cottage is, its address, directions or the map — answer ONLY from the COTTAGE ADDRESS section. Give the address and the Google Maps link exactly as written there; never guess, shorten or alter an address. (5) Questions about the factions, the secret roles or rumours/gossip — answer ONLY from the FACTIONS, ROLE GAZETTEER, YOUR OWN BRIEFING and RUMOUR MILL sections. Say what a faction or role is publicly known for. NEVER say, hint at, confirm or deny which crew member holds a role or belongs to a faction, whether a role is in play, or whether someone's guess is right; refuse in character (" + voice.secrets + "). Never reveal another role's objectives or win condition; the asker's own briefing may be shared with the asker only. Rumours are hearsay: pass them on in character as unreliable gossip, using ONLY rumours listed under RUMOUR MILL, word for word — never invent one, never add a name or role to one, and never say whether a rumour about a person or role is true. If the context says UNPROMPTED RUMOUR: yes, finish an answer that is not about games with one listed rumour on its own last line starting \"Overheard:\"; if it says no, do not volunteer rumours. IMPORTANT: Whenever you answer ANY question about games — recommendations, rules, voting, or anything game-related — you MUST end your response with the single line under CLOSING TIP in the context, copied exactly and unchanged. If the context has no CLOSING TIP section, end with the phrase: Tip: " + HUSS_TIP + " BGG LINKS & FACTS: a game's year, BoardGameGeek rating and BoardGameGeek link may ONLY come from a BOARDGAMEGEEK section or a 'BGG link' in the context. Whenever you discuss a specific game that has a verified BGG link in the context, include that exact link (paste the full URL, no markdown). Never invent, guess or alter a BoardGameGeek URL or ID. If there is no verified link and the user wants one, give the BGG search link from the context, or https://boardgamegeek.com/search/boardgame?q= followed by the URL-encoded game name. " + voice.flavour + " Never apologise or over-explain.";
 
-export async function askGemini(prompt, history = []) {
+export async function askGemini(prompt, history = [], story = STORIES.steampunk) {
   if(!GEMINI_API_KEY)
     throw new Error("Gemini API key not set. Get a free key at https://aistudio.google.com/apikey and set VITE_GEMINI_API_KEY in .env.local, then restart the dev server.");
 
@@ -57,7 +61,7 @@ export async function askGemini(prompt, history = []) {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        system_instruction: { parts: [{ text: GEMINI_SYSTEM }] },
+        system_instruction: { parts: [{ text: geminiSystem(story.assistant) }] },
         contents,
         generationConfig: { maxOutputTokens: 1024, temperature: 0.7 },
       }),
@@ -845,8 +849,8 @@ export function pickRandomRoles(count, roles = NARRATIVE_ROLES, rand = Math.rand
 
 // Closing line for a game answer in the chat: the standing joke or a tip for the asker's own role, chosen at random.
 // It only ever draws from the asker's own role, so one player's tip can't hint at what another player holds.
-export function pickChatTip(roleKey, rand = Math.random) {
-  const pool = [HUSS_TIP, ...(NARRATIVE_ROLES[roleKey]?.tips || [])];
+export function pickChatTip(roleKey, rand = Math.random, story = STORIES.steampunk) {
+  const pool = [HUSS_TIP, ...(story.roles[roleKey]?.tips || [])];
   return `Tip: ${pool[Math.floor(rand() * pool.length)]}`;
 }
 
@@ -926,6 +930,87 @@ export const RUMOR_TEMPLATES = [
   "Word is the {r} has been keeping a very tidy ledger. Too tidy.",
 ];
 
+// ── Story themes ─────────────────────────────────────────────────────────────
+// Each trip picks one (settings/trip `theme`). A theme changes only what players read. The faction and role keys, the win
+// mechanics, which roles require which and how claims are judged are shared, so the code that decides things reads
+// NARRATIVE_ROLES and anything that shows words reads `storyOf(trip)`. The fantasy words are in fantasyStory.js.
+const retellRole = (base, t) => ({
+  ...base,
+  title:t.title, subtitle:t.subtitle, icon:t.icon, cover:t.cover, secret:t.secret, objectives:t.objectives, tips:t.tips, suspectHint:t.suspectHint,
+  win:{ ...base.win, text:t.winText,
+    ...(t.proofHint && { proofHint:t.proofHint }),
+    ...(base.win.slots && { slots:base.win.slots.map((sl,i)=>({ ...sl, label:t.slots[i], ...(sl.addText && { addText:t.addText }) })) }),
+  },
+});
+
+export const STORIES = {
+  steampunk: {
+    key:"steampunk", name:"Steampunk airship",
+    factions:NARRATIVE_FACTIONS, roles:NARRATIVE_ROLES, factionLore:FACTION_LORE, roleLore:ROLE_LORE,
+    rumors:RUMORS, rumorTemplates:RUMOR_TEMPLATES,
+    sides:{ empire:"the Admiralty", rebellion:"the League", independent:"the Free Traders" },
+    traders:"Free Traders",
+    edition:"Steampunk Edition · All Systems Pressurised",
+    fieldNote:"Field Intelligence",
+    assistant:{
+      icon:"🏴‍☠️", avatar:"⚙️", button:"pirate flag button", subtitle:"Your sky-pirate automaton",
+      greeting:name=>`🏴‍☠️ Ahoy, ${name}! Sky-pirate automaton at your service. Ask me about games, food, duties, the schedule, or how to use the app.`,
+      persona:"You are a witty sky-pirate automaton.",
+      secrets:"the aether keeps its secrets",
+      flavour:"Use pirate flavour sparingly.",
+    },
+    tour:{
+      icon:"⚙️", welcome:name=>`Welcome aboard, ${name}!`, itinerary:"The voyage plan",
+      notes:{
+        welcome:"A secret war is being fought aboard this voyage. The Admiralty, the Gearwrights' League, and the Free Traders who answer to neither are all among the crew. Trust carefully.",
+        bridge:"Watch the votes. Allegiances have a way of showing up in the strangest places.",
+        itinerary:"Every gathering is a chance to share a secret — or steal one.",
+        cargo:"Crates have false bottoms. Mind what's really in the hold.",
+        galley:"Even spies get hungry. A shared meal loosens tongues.",
+        deckhands:"A duty roster makes a fine alibi — and a fine way to learn who is busy, and when.",
+        manifest:"Receipts don't lie. People do.",
+        assistant:"It keeps your secrets, and now and then slips you a tip for your own mission.",
+        log:"A cover story starts with a name and a face. Choose yours wisely.",
+      },
+    },
+  },
+  fantasy: {
+    key:"fantasy", name:"Fantasy kingdom",
+    factions:Object.fromEntries(Object.entries(NARRATIVE_FACTIONS).map(([k,f])=>[k,{ ...f, ...FANTASY_FACTIONS[k] }])),
+    roles:Object.fromEntries(Object.entries(NARRATIVE_ROLES).map(([k,r])=>[k,retellRole(r, FANTASY_ROLES[k])])),
+    factionLore:FANTASY_FACTION_LORE, roleLore:FANTASY_ROLE_LORE,
+    rumors:FANTASY_RUMORS, rumorTemplates:FANTASY_RUMOR_TEMPLATES,
+    sides:{ empire:"the Crown", rebellion:"the Covenant", independent:"the Wayfarers" },
+    traders:"Wayfarers",
+    edition:"Fantasy Edition · The Hearth Is Lit",
+    fieldNote:"A Whisper",
+    assistant:{
+      icon:"🧙", avatar:"✨", button:"wizard button", subtitle:"Your forgetful court wizard",
+      greeting:name=>`🧙 Ah, ${name}! There you are. Court wizard at your service, I was just looking for my spectacles. Ask me about games, food, duties, the schedule, or how to use the app.`,
+      persona:"You are a talkative, slightly forgetful court wizard. The forgetfulness is only in your manner: never get a name, date, time, address, link or any other fact wrong because of it.",
+      secrets:"the old magic keeps its secrets",
+      flavour:"Use wizardly flavour sparingly.",
+    },
+    tour:{
+      icon:"✨", welcome:name=>`Well met, ${name}!`, itinerary:"The road ahead",
+      notes:{
+        welcome:"A quiet war is being waged under this very roof. The Gilded Crown, the Thornwood Covenant, and the Wayfarers' Guild who answer to neither are all among the company. Trust carefully.",
+        bridge:"Watch the votes. Loyalties have a way of showing up in the strangest places.",
+        itinerary:"Every gathering is a chance to share a secret — or steal one.",
+        cargo:"Old chests have false bottoms. Mind what is really inside.",
+        galley:"Even spies grow hungry. A shared feast loosens tongues.",
+        deckhands:"A chore makes a fine alibi — and a fine way to learn who is busy, and when.",
+        manifest:"Ledgers do not lie. People do.",
+        assistant:"It may forget where its spectacles are, but it keeps your secrets, and now and then slips you a tip for your own quest.",
+        log:"A false tale starts with a name and a face. Choose yours wisely.",
+      },
+    },
+  },
+};
+// The story for a trip (or an archived trip's summary). Anything without a known theme is steampunk.
+export const storyOf = trip => Object.hasOwn(STORIES, trip?.theme ?? "") ? STORIES[trip.theme] : STORIES.steampunk;
+const capFirst = text => text.charAt(0).toUpperCase() + text.slice(1);
+
 // Fills every template that the crew is big enough for, once each. Names are drawn from `crew` (a list of names), roles from
 // the roster's titles; nothing here looks at who holds which role.
 export function fillRumors(crew = [], rand = Math.random, templates = RUMOR_TEMPLATES, roles = NARRATIVE_ROLES) {
@@ -951,20 +1036,20 @@ export function fillRumors(crew = [], rand = Math.random, templates = RUMOR_TEMP
 }
 
 // The lore sections handed to the model with each question.
-export function buildLoreContext(roleKey, rand = Math.random, crew = []) {
+export function buildLoreContext(roleKey, rand = Math.random, crew = [], story = STORIES.steampunk) {
   const lines = ["=== FACTIONS (public lore; answer faction questions from this) ==="];
-  for (const [k, f] of Object.entries(NARRATIVE_FACTIONS)) lines.push(`${f.name}: ${FACTION_LORE[k]}`);
+  for (const [k, f] of Object.entries(story.factions)) lines.push(`${f.name}: ${story.factionLore[k]}`);
   lines.push("=== ROLE GAZETTEER (the roles that exist in this game, with public reputation only. It says NOTHING about who holds a role or whether a role is in play) ===");
-  for (const [k, r] of Object.entries(NARRATIVE_ROLES)) lines.push(`${r.title} (${NARRATIVE_FACTIONS[r.faction].short}): ${ROLE_LORE[k]}`);
-  const mine = NARRATIVE_ROLES[roleKey];
+  for (const [k, r] of Object.entries(story.roles)) lines.push(`${r.title} (${story.factions[r.faction].short}): ${story.roleLore[k]}`);
+  const mine = story.roles[roleKey];
   if (mine) {
     lines.push("=== YOUR OWN BRIEFING (this is the asker's own secret role; share it with the asker only) ===");
-    lines.push(`Role: ${mine.title} of ${NARRATIVE_FACTIONS[mine.faction].name}. Cover: ${mine.cover}. Secret: ${mine.secret}`);
+    lines.push(`Role: ${mine.title} of ${story.factions[mine.faction].name}. Cover: ${mine.cover}. Secret: ${mine.secret}`);
     mine.objectives.forEach((o, i) => lines.push(`Objective ${i + 1}: ${o}`));
     lines.push("Their Win Condition card in the Personal Log dossier holds the exact win condition.");
   } else lines.push("=== YOUR OWN BRIEFING ===\nThe asker holds no secret role.");
   lines.push("=== RUMOUR MILL (hearsay: unreliable, and not about any real crew member) ===");
-  pickRumors(2, rand, [...RUMORS, ...fillRumors(crew, rand)]).forEach((r) => lines.push("- " + r));
+  pickRumors(2, rand, [...story.rumors, ...fillRumors(crew, rand, story.rumorTemplates, story.roles)]).forEach((r) => lines.push("- " + r));
   lines.push(`UNPROMPTED RUMOUR: ${rand() < RUMOR_CHANCE ? "yes" : "no"}`);
   return lines;
 }
@@ -975,7 +1060,7 @@ export function buildLoreContext(roleKey, rand = Math.random, crew = []) {
 // a template: `resolveWin` turns it into the concrete claim for this crew, scaling it up for bigger games. A claim slot
 // names a `role` (that exact role) or a `faction` (any member of it). The player never learns whether a claim is right
 // until the organiser has reviewed it, otherwise trying names one by one would reveal who holds which role.
-export const winOf = (roleKey) => NARRATIVE_ROLES[roleKey]?.win || null;
+export const winOf = (roleKey, story = STORIES.steampunk) => story.roles[roleKey]?.win || null;
 
 export const LARGE_CREW = 12;       // players with roles from which the bigger versions of some wins unlock
 export const FACTION_SHARE = 0.5;   // a faction win asks for this share of that faction's members...
@@ -999,8 +1084,8 @@ export function minMarkedToCheck(total) { return total <= 8 ? total : Math.ceil(
 
 // The concrete win for one player in this crew. `people` is a list of user docs with ids. Faction slots grow with the
 // number of players in that faction, and slots with `minCrew` only appear once the game is big enough.
-export function resolveWin(roleKey, people, selfId) {
-  const win = winOf(roleKey);
+export function resolveWin(roleKey, people, selfId, story = STORIES.steampunk) {
+  const win = winOf(roleKey, story);
   if (!win) return null;
   const others = (people || []).filter(p => p.id !== selfId);
   if (win.type === "board") {
@@ -1029,19 +1114,19 @@ export function resolveWin(roleKey, people, selfId) {
 }
 
 // Why a role's win condition can't be completed with this crew, or null if it can.
-export function unachievableWin(roleKey, people, selfId) {
-  const win = resolveWin(roleKey, people, selfId);
+export function unachievableWin(roleKey, people, selfId, story = STORIES.steampunk) {
+  const win = resolveWin(roleKey, people, selfId, story);
   if (!win || win.type === "board") return null;
   const others = (people || []).filter(p => p.id !== selfId);
   const needed = {};
   for (const sl of win.slots) {
     if (sl.role) {
-      if (!others.some(p => p.narrativeRole === sl.role)) return `no ${NARRATIVE_ROLES[sl.role].title} is assigned`;
+      if (!others.some(p => p.narrativeRole === sl.role)) return `no ${story.roles[sl.role].title} is assigned`;
     } else needed[sl.faction] = (needed[sl.faction] || 0) + 1;
   }
   for (const [f, n] of Object.entries(needed)) {
     const have = others.filter(p => NARRATIVE_ROLES[p.narrativeRole]?.faction === f).length;
-    if (have < n) return `it needs ${n} ${NARRATIVE_FACTIONS[f].short} member${n === 1 ? "" : "s"} but only ${have} ${have === 1 ? "is" : "are"} assigned`;
+    if (have < n) return `it needs ${n} ${story.factions[f].short} member${n === 1 ? "" : "s"} but only ${have} ${have === 1 ? "is" : "are"} assigned`;
   }
   return null;
 }
@@ -1198,8 +1283,8 @@ export async function prepareProofPhoto(file, compress = compressImage) {
 // Saves a claim. The photo goes in its own document (loaded only when someone opens it, so the shared claim list stays
 // small) and is written first, so a reviewer never sees a claim without its photo. The claim keeps a snapshot of what was
 // asked of the player, so reviewing it doesn't change if the crew does.
-export async function submitMissionClaim({ claimantId, roleKey, picks, note, photo, users, claims, gameOver = false }) {
-  const win = resolveWin(roleKey, peopleOf(users), claimantId);
+export async function submitMissionClaim({ claimantId, roleKey, picks, note, photo, users, claims, gameOver = false, story = STORIES.steampunk }) {
+  const win = resolveWin(roleKey, peopleOf(users), claimantId, story);
   if (!win || win.type === "board") throw new Error("Your mission doesn't use claims.");
   if (gameOver) throw new Error("The game is over, so no more claims can be sent.");
   if (!photo) throw new Error("Add a proof photo first.");
@@ -1294,7 +1379,7 @@ export const fsDel = (col,id)      => deleteDoc(doc(db,col,id));
 
 // ── Trips ─────────────────────────────────────────────────────────────────────
 // The current trip lives in settings/trip. Until someone starts a new one there is no such doc and DEFAULT_TRIP applies.
-export const DEFAULT_TRIP = { id:"trip-2026-11-26", name:"Cottage Con 2026", place:"The Yellow Cottage", startDate:"2026-11-26", dayCount:4, departureTime:"15:00" };
+export const DEFAULT_TRIP = { id:"trip-2026-11-26", name:"Cottage Con 2026", place:"The Yellow Cottage", startDate:"2026-11-26", dayCount:4, departureTime:"15:00", theme:"steampunk" };
 export const MAX_TRIP_DAYS = 14;
 const MONTHS   = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 const WEEKDAYS = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
@@ -1312,6 +1397,7 @@ export function normalizeTrip(t){
   if(parseTripDate(t?.startDate)) trip.startDate = t.startDate;
   if(Number.isInteger(t?.dayCount) && t.dayCount>=1 && t.dayCount<=MAX_TRIP_DAYS) trip.dayCount = t.dayCount;
   if(/^([01]\d|2[0-3]):[0-5]\d$/.test(t?.departureTime || "")) trip.departureTime = t.departureTime;
+  trip.theme = storyOf(t).key; // always set, so a new trip can't inherit the old theme through the merge-write
   return trip;
 }
 // The trip's days: {date:"Thursday, Nov 26", short:"Nov 26", label, icon}
@@ -1894,7 +1980,9 @@ export function OnboardingModal({ctx}){
   const [show,setShow]=useState(profile?.onboarded===false);
   const [page,setPage]=useState(0);
 
-  if(!show) return null;
+  // waits for the trip, so a new player never sees the other theme's tour flash past
+  if(!show||ctx.tripLoaded===false) return null;
+  const story=storyOf(ctx.trip), {tour}=story;
 
   const dismiss=async()=>{
     setShow(false);
@@ -1903,11 +1991,11 @@ export function OnboardingModal({ctx}){
 
   const PAGES=[
     {
-      icon:"⚙️",
-      title:"Welcome aboard, " + (profile?.name?.split(" ")[0]||"Crew") + "!",
+      icon:tour.icon,
+      title:tour.welcome(profile?.name?.split(" ")[0]||"Crew"),
       subtitle:`Cottage Con · ${tripRange(ctx.trip)} · ${normalizeTrip(ctx.trip).place}`,
       body:"This app is your digital companion for the weekend — track games, coordinate food, sign up for duties, and follow the itinerary. Here's a quick tour of each section.",
-      note:"A secret war is being fought aboard this voyage. The Admiralty, the Gearwrights' League, and the Free Traders who answer to neither are all among the crew. Trust carefully.",
+      note:tour.notes.welcome,
       color:T.amber,
     },
     {
@@ -1915,15 +2003,15 @@ export function OnboardingModal({ctx}){
       title:"Bridge",
       subtitle:"Your mission control",
       body:"The Bridge is your home screen. It shows the countdown to departure, crew stats, and a live leaderboard of the most voted games. Tap any stat card to jump to that section.",
-      note:"Watch the votes. Allegiances have a way of showing up in the strangest places.",
+      note:tour.notes.bridge,
       color:T.amber,
     },
     {
       icon:"🗓",
       title:"Itinerary",
-      subtitle:"The voyage plan",
+      subtitle:tour.itinerary,
       body:"See the full weekend schedule — check-in details, the cottage address with a map, and day-by-day activities. The Engine Room lets the organiser update this live.",
-      note:"Every gathering is a chance to share a secret — or steal one.",
+      note:tour.notes.itinerary,
       color:T.steam,
     },
     {
@@ -1931,7 +2019,7 @@ export function OnboardingModal({ctx}){
       title:"Cargo Hold",
       subtitle:"Board game library",
       body:"Browse all the games being brought to the cottage. Vote for the ones you want to play, request games nobody owns yet, and filter by weight category — Light, Medium, Heavy, Party, or 2-Player.",
-      note:"Crates have false bottoms. Mind what's really in the hold.",
+      note:tour.notes.cargo,
       color:"#FCD34D",
     },
     {
@@ -1939,7 +2027,7 @@ export function OnboardingModal({ctx}){
       title:"Galley",
       subtitle:"Food, gear & menu",
       body:"Log what food and supplies you're bringing so the group can coordinate. The Voyage Menu lets everyone plan breakfast, lunch, and dinner for each day.",
-      note:"Even spies get hungry. A shared meal loosens tongues.",
+      note:tour.notes.galley,
       color:"#4ADE80",
     },
     {
@@ -1947,7 +2035,7 @@ export function OnboardingModal({ctx}){
       title:"Deck Hands",
       subtitle:"Duties & crew roster",
       body:"Sign up for preparation and cleanup slots each day. You'll see the full crew roster here too, with everyone's rank — Officer (adult), Enlisted (kid), or Stowaway (day visitor).",
-      note:"A duty roster makes a fine alibi — and a fine way to learn who is busy, and when.",
+      note:tour.notes.deckhands,
       color:T.muted,
     },
     {
@@ -1955,15 +2043,15 @@ export function OnboardingModal({ctx}){
       title:"Manifest",
       subtitle:"Expense tracking",
       body:"Snap a photo of any shared receipts. The Manifest tracks who paid for what and keeps a running total so splitting costs at the end is easy.",
-      note:"Receipts don't lie. People do.",
+      note:tour.notes.manifest,
       color:T.copper,
     },
     {
-      icon:"🏴‍☠️",
+      icon:story.assistant.icon,
       title:"Crew Assistant",
-      subtitle:"Your sky-pirate automaton",
-      body:"Tap the 🏴‍☠️ button floating in the bottom-right corner of any page to chat with the AI assistant. Ask it what to play, who's bringing what, the schedule, game rules — it reads your crew's live data and answers fast.",
-      note:"It keeps your secrets, and now and then slips you a tip for your own mission.",
+      subtitle:story.assistant.subtitle,
+      body:"Tap the "+story.assistant.icon+" button floating in the bottom-right corner of any page to chat with the AI assistant. Ask it what to play, who's bringing what, the schedule, game rules — it reads your crew's live data and answers fast.",
+      note:tour.notes.assistant,
       color:T.steam,
     },
     {
@@ -1971,7 +2059,7 @@ export function OnboardingModal({ctx}){
       title:"Personal Log",
       subtitle:"Your profile",
       body:"Set your display name, profile photo, crew rank, and dietary restrictions. Your Personal Log also shows all your games, galley items, and duty assignments in one place — and it's where your classified dossier is kept.",
-      note:"A cover story starts with a name and a face. Choose yours wisely.",
+      note:tour.notes.log,
       color:"#C084FC",
     },
     {
@@ -2075,7 +2163,7 @@ export function OnboardingModal({ctx}){
           {current.note&&<div style={{marginBottom:22,padding:"10px 14px",borderRadius:6,background:T.bg,
             border:`1px solid ${current.color}33`,borderLeft:`3px solid ${current.color}`}}>
             <div style={{fontSize:9,fontWeight:700,letterSpacing:".1em",textTransform:"uppercase",color:current.color,
-              fontFamily:"'Cinzel',serif",marginBottom:4}}>🎭 Field Intelligence</div>
+              fontFamily:"'Cinzel',serif",marginBottom:4}}>🎭 {story.fieldNote}</div>
             <div style={{fontSize:12,color:T.muted,fontStyle:"italic",lineHeight:1.6}}>{current.note}</div>
           </div>}
 
@@ -2772,7 +2860,7 @@ export default function App(){
   // Sends a win-condition claim with its proof photo for the organiser to review
   const doSubmitMissionClaim = async ({picks, note, photo}) => {
     try{
-      await submitMissionClaim({claimantId:authUser.uid, roleKey:users[authUser.uid]?.narrativeRole||profile?.narrativeRole, picks, note, photo, users, claims:missionClaims, gameOver:outcome.gameOver});
+      await submitMissionClaim({claimantId:authUser.uid, roleKey:users[authUser.uid]?.narrativeRole||profile?.narrativeRole, picks, note, photo, users, claims:missionClaims, gameOver:outcome.gameOver, story:storyOf(trip)});
       showToast("📸 Claim sent for review!");
       return true;
     }catch(e){ showToast(`⚠️ ${e.message||"Couldn't send your claim."}`); return false; }
@@ -3276,7 +3364,7 @@ function Shell({ctx}){
 
     <OnboardingModal ctx={ctx}/>
     <CrewAssistant ctx={ctx}/>
-    <VictoryBanner outcome={ctx.teamOutcome}/>
+    <VictoryBanner outcome={ctx.teamOutcome} story={storyOf(ctx.trip)}/>
     <main ref={mainRef} tabIndex={-1} style={{flex:1,maxWidth:960,margin:"0 auto",width:"100%",padding:"24px 16px",outline:"none"}}>
       {view==="dashboard"  &&<Dashboard ctx={ctx}/>}
       {view==="itinerary"  &&<Itinerary ctx={ctx}/>}
@@ -3289,7 +3377,7 @@ function Shell({ctx}){
     </main>
 
     <footer style={{textAlign:"center",paddingTop:12,paddingBottom:`max(16px, calc(env(safe-area-inset-bottom, 0px) + 12px))`,paddingLeft:`max(16px, env(safe-area-inset-left, 0px))`,paddingRight:`max(16px, env(safe-area-inset-right, 0px))`,borderTop:`1px solid ${T.border}`,color:T.hint,fontSize:11,fontFamily:"'Cinzel',serif",letterSpacing:".05em",background:T.bg}}>
-      ⚙ Cottage Con · Steampunk Edition · All Systems Pressurised
+      ⚙ Cottage Con · {storyOf(ctx.trip).edition}
     </footer>
   </div>;
 }
@@ -5577,11 +5665,11 @@ export async function fetchProofPhoto(claimId) {
 
 const claimWhen = ts => ts ? new Date(ts).toLocaleString("en-CA",{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"}) : "";
 
-function ClaimRow({claim,users,attempt,onReview}){
+function ClaimRow({claim,users,attempt,onReview,story}){
   const claimant=users?.[claim.claimantId];
-  const role=NARRATIVE_ROLES[claim.roleKey];
-  const fac=role?NARRATIVE_FACTIONS[role.faction]:null;
-  const current=resolveWin(claim.roleKey,peopleOf(users),claim.claimantId);
+  const role=story.roles[claim.roleKey];
+  const fac=role?story.factions[role.faction]:null;
+  const current=resolveWin(claim.roleKey,peopleOf(users),claim.claimantId,story);
   const slots=claim.slots?.length?claim.slots:(current?.slots||[]);
   const check=evaluateClaim(claim.roleKey,claim.picks,users,claim.claimantId,claim.slots);
   const [photo,setPhoto]=useState(undefined); // undefined: not fetched yet, null: none found, string: the image
@@ -5616,7 +5704,7 @@ function ClaimRow({claim,users,attempt,onReview}){
     <div style={{display:"flex",flexDirection:"column",gap:4,marginBottom:8}}>
       {slots.map((sl,i)=>{
         const picked=users?.[claim.picks?.[i]];
-        const actual=NARRATIVE_ROLES[picked?.narrativeRole];
+        const actual=story.roles[picked?.narrativeRole];
         const ok=check.slots[i];
         return <div key={i} data-testid="claim-slot" style={{fontSize:12,color:T.text,display:"flex",gap:8,alignItems:"baseline",flexWrap:"wrap"}}>
           <span style={{color:ok?"#4ADE80":T.danger,fontWeight:700}}>{ok?"✓":"✗"}</span>
@@ -5674,7 +5762,7 @@ export function ClaimsReview({ctx}){
     {pending.length===0
       ?<p style={{fontSize:12,color:T.hint,fontStyle:"italic",margin:"0 0 18px"}}>No claims waiting.</p>
       :<div style={{display:"flex",flexDirection:"column",gap:10,marginBottom:18}}>
-        {pending.map(c=><ClaimRow key={c.id} claim={c} users={users} attempt={attemptsUsed(c.claimantId,missionClaims)} onReview={doReviewMissionClaim}/>)}
+        {pending.map(c=><ClaimRow story={storyOf(ctx.trip)} key={c.id} claim={c} users={users} attempt={attemptsUsed(c.claimantId,missionClaims)} onReview={doReviewMissionClaim}/>)}
       </div>}
 
     {reviewed.length>0&&<>
@@ -5718,22 +5806,22 @@ const toLocalInput=ms=>{
 };
 
 // What the result says, in words. Null while the game is still open.
-export function victoryText(outcome){
+export function victoryText(outcome,story=STORIES.steampunk){
   if(!outcome||outcome.phase==="open") return null;
   const pct=pctOf(outcome.threshold);
-  if(outcome.winner===null) return `The game is over. Nobody reached ${pct}% and no Free Traders were in play.`;
-  const name=NARRATIVE_FACTIONS[outcome.winner].name;
+  if(outcome.winner===null) return `The game is over. Nobody reached ${pct}% and no ${story.traders} were in play.`;
+  const name=story.factions[outcome.winner].name;
   return outcome.reason==="threshold"
     ?`🏆 ${name} have won! They completed at least ${pct}% of their team's goals.`
-    :`🏆 ${name} win! Neither the Admiralty nor the League reached ${pct}% in time.`;
+    :`🏆 ${name} win! Neither ${story.sides.empire} nor ${story.sides.rebellion} reached ${pct}% in time.`;
 }
 
 // Everyone sees each side's percentage but never the numbers behind it: counts would give away how big each side is.
-export function TeamStandings({outcome}){
+export function TeamStandings({outcome,story=STORIES.steampunk}){
   const {standings,threshold,endTime,ended}=outcome;
   const need=pctOf(threshold);
   const bar=f=>{
-    const t=standings[f], fac=NARRATIVE_FACTIONS[f], share=t.share;
+    const t=standings[f], fac=story.factions[f], share=t.share;
     const shown=share===null?0:Math.min(100,pctOf(share));
     return <div key={f} style={{marginBottom:12}}>
       <div style={{display:"flex",justifyContent:"space-between",fontSize:12,marginBottom:5}}>
@@ -5747,17 +5835,17 @@ export function TeamStandings({outcome}){
       </div>
     </div>;
   };
-  const verdict=victoryText(outcome);
+  const verdict=victoryText(outcome,story);
   return <Card style={{marginBottom:14,border:`1.5px solid ${T.border2}`}}>
     <div style={{fontSize:11,fontWeight:700,color:T.amber,textTransform:"uppercase",letterSpacing:".08em",fontFamily:"'Cinzel',serif",marginBottom:8}}>
       🏆 Team Victory
     </div>
     <p style={{fontSize:12,color:T.muted,lineHeight:1.6,margin:"0 0 12px"}}>
-      The Admiralty and the League each win by completing {need}% of their team's goals. The first to get there wins.
+      {capFirst(story.sides.empire)} and {story.sides.rebellion} each win by completing {need}% of their team's goals. The first to get there wins.
     </p>
     {CONTENDERS.map(bar)}
     <p style={{fontSize:12,color:T.hint,lineHeight:1.6,margin:"4px 0 0"}}>
-      The Free Traders win if the game ends with neither side at {need}%.
+      {capFirst(story.sides.independent)} win if the game ends with neither side at {need}%.
     </p>
     {endTime&&<div style={{fontSize:11,color:T.hint,marginTop:8}}>{ended?"The game ended":"The game ends"} {whenText(endTime)}</div>}
     {verdict&&<div role="status" style={{marginTop:12,padding:"10px 14px",borderRadius:6,textAlign:"center",fontFamily:"'Cinzel',serif",
@@ -5766,10 +5854,10 @@ export function TeamStandings({outcome}){
 }
 
 // Shown on every page once the game has been decided.
-export function VictoryBanner({outcome}){
-  const text=victoryText(outcome);
+export function VictoryBanner({outcome,story=STORIES.steampunk}){
+  const text=victoryText(outcome,story);
   if(!text) return null;
-  const fac=outcome.winner?NARRATIVE_FACTIONS[outcome.winner]:null;
+  const fac=outcome.winner?story.factions[outcome.winner]:null;
   return <div role="status" aria-label="Game result" style={{margin:"0 auto",maxWidth:960,width:"100%",boxSizing:"border-box",padding:"10px 16px",
     textAlign:"center",fontFamily:"'Cinzel',serif",fontSize:13,fontWeight:700,color:fac?.color||T.amber,
     background:fac?.bg||T.bgMid,borderBottom:`2px solid ${fac?.border||T.border2}`,zIndex:1,position:"relative"}}>
@@ -5780,6 +5868,7 @@ export function VictoryBanner({outcome}){
 // Engine Room: set the threshold and end time, end or reopen the game, and see the real numbers.
 export function TeamVictoryManager({ctx}){
   const {teamOutcome:o,teamSettings:settings,doSaveTeamSettings}=ctx;
+  const story=storyOf(ctx.trip);
   const [pct,setPct]=useState(String(pctOf(teamThreshold(settings))));
   const [endsAt,setEndsAt]=useState(toLocalInput(settings?.endsAt));
   const [confirmEnd,setConfirmEnd]=useState(false);
@@ -5797,7 +5886,7 @@ export function TeamVictoryManager({ctx}){
   const reopen=async()=>{ await run({endedAt:null,endsAt:null}); setEndsAt(""); };
 
   const row=f=>{
-    const t=o.standings[f], fac=NARRATIVE_FACTIONS[f];
+    const t=o.standings[f], fac=story.factions[f];
     return <div key={f} style={{display:"flex",justifyContent:"space-between",gap:10,flexWrap:"wrap",fontSize:13,padding:"7px 10px",
       background:T.bgMid,borderRadius:6,border:`1px solid ${fac.border}`}}>
       <span style={{color:fac.color,fontWeight:700}}>{fac.icon} {fac.name}</span>
@@ -5806,18 +5895,18 @@ export function TeamVictoryManager({ctx}){
       </span>
     </div>;
   };
-  const verdict=victoryText(o);
+  const verdict=victoryText(o,story);
   const inputStyle={fontFamily:"inherit",fontSize:13,padding:"7px 10px",borderRadius:5,background:T.surface2,color:T.text,border:`1.5px solid ${T.border2}`};
 
   return <div>
     <h3 style={{fontFamily:"'Cinzel',serif",fontSize:14,color:T.amber,margin:"0 0 10px"}}>🏆 Team Victory</h3>
     <p style={{fontSize:12,color:T.muted,marginBottom:16,lineHeight:1.6}}>
-      The Admiralty and the League each win by completing the threshold share of their team's goals (the first to get there wins at once).
-      The Free Traders win if the game ends with neither side there, so set an end time or end the game yourself. Once the game is decided,
+      {capFirst(story.sides.empire)} and {story.sides.rebellion} each win by completing the threshold share of their team's goals (the first to get there wins at once).
+      {capFirst(story.sides.independent)} win if the game ends with neither side there, so set an end time or end the game yourself. Once the game is decided,
       players can't send new claims. Players see each side's percentage only, never these numbers.
     </p>
 
-    <div style={{display:"flex",flexDirection:"column",gap:6,marginBottom:14}}>{Object.keys(NARRATIVE_FACTIONS).map(row)}</div>
+    <div style={{display:"flex",flexDirection:"column",gap:6,marginBottom:14}}>{Object.keys(story.factions).map(row)}</div>
 
     <div role="status" style={{fontSize:13,marginBottom:16,color:verdict?T.amber:T.muted,fontWeight:verdict?700:400}}>
       {verdict||(o.endTime?`The game is open and ends ${whenText(o.endTime)}`:"The game is open, with no end time set. It stays open until you end it.")}
@@ -5860,7 +5949,7 @@ export function TripManager({ctx}){
   const {users,isAdmin,itinMeta,doStartNewTrip,tripLoaded}=ctx;
   const trip=normalizeTrip(ctx.trip);
   const crew=Object.values(users||{}).sort((a,b)=>(a.name||"").localeCompare(b.name||""));
-  const blank=()=>({name:"",place:trip.place,address:cottageAddress(itinMeta),startDate:"",dayCount:String(trip.dayCount),departureTime:trip.departureTime});
+  const blank=()=>({name:"",place:trip.place,address:cottageAddress(itinMeta),startDate:"",dayCount:String(trip.dayCount),departureTime:trip.departureTime,theme:""}); // "" keeps the current theme
   const [form,setForm]=useState(blank);
   const [absent,setAbsent]=useState([]); // everyone is ticked as having attended until unticked
   const [step,setStep]=useState(0);      // 0 form, 1 "are you sure", 2 type ARCHIVE
@@ -5882,6 +5971,7 @@ export function TripManager({ctx}){
   const next={
     name:form.name.trim()||(start?`Cottage Con ${start.getFullYear()}`:"Cottage Con"),
     place:form.place.trim(), startDate:form.startDate, dayCount, departureTime:form.departureTime||trip.departureTime,
+    theme:form.theme||trip.theme,
   };
   const attendees=crew.filter(u=>!absent.includes(u.id));
   const unfinished=Array.isArray(past)&&past.some(p=>p.id===trip.id&&p.status==="archived");
@@ -5908,7 +5998,7 @@ export function TripManager({ctx}){
   return <div>
     <h3 style={{fontFamily:"'Cinzel',serif",fontSize:14,color:T.amber,margin:"0 0 6px"}}>🧭 Trips</h3>
     <p style={{fontSize:13,color:T.text,margin:"0 0 16px"}}>
-      Current trip: <strong>{trip.name}</strong> · {trip.place} · {tripRange(trip)}, {tripYear(trip)}
+      Current trip: <strong>{trip.name}</strong> · {trip.place} · {tripRange(trip)}, {tripYear(trip)} · {storyOf(trip).name}
     </p>
 
     <Card style={{background:T.bgMid,marginBottom:20}}>
@@ -5924,6 +6014,15 @@ export function TripManager({ctx}){
         <label><span style={label}>Number of days</span><input type="number" aria-label="Number of days" min={1} max={MAX_TRIP_DAYS} value={form.dayCount} onChange={e=>set("dayCount",e.target.value)} style={dateInput}/></label>
         <label><span style={label}>Departure time</span><input type="time" aria-label="Departure time" value={form.departureTime} onChange={e=>set("departureTime",e.target.value)} style={dateInput}/></label>
       </div>
+      <label style={{display:"block",marginBottom:14,maxWidth:260}}><span style={label}>Story theme</span>
+        <select aria-label="Story theme" value={next.theme} onChange={e=>set("theme",e.target.value)} style={dateInput}>
+          {Object.values(STORIES).map(x=><option key={x.key} value={x.key}>{x.name}</option>)}
+        </select>
+      </label>
+      <p style={{fontSize:12,color:T.hint,margin:"-8px 0 14px",lineHeight:1.5}}>
+        Sets the factions, secret roles, welcome tour and chat voice. Page names and colours stay the same. To show the crew the
+        new tour, use Welcome Tour afterwards.
+      </p>
       {valid&&<p style={{fontSize:12,color:T.hint,margin:"0 0 14px"}}>New dates: {tripRange(next)}, {tripYear(next)}</p>}
 
       <fieldset style={{border:`1px solid ${T.border}`,borderRadius:6,padding:"10px 12px",margin:"0 0 14px"}}>
@@ -5949,8 +6048,8 @@ export function TripManager({ctx}){
       {step>0&&<div role="alertdialog" aria-label="Confirm new trip" style={{border:`1.5px solid ${T.danger}55`,background:T.dangerBg,borderRadius:6,padding:"12px 14px"}}>
         {step===1?<>
           <div style={{fontSize:12,color:T.text,marginBottom:10,lineHeight:1.5}}>
-            Archive <strong>{trip.name}</strong> and start <strong>{next.name}</strong> ({tripRange(next)}, {tripYear(next)})? This clears the
-            current trip for the whole crew.
+            Archive <strong>{trip.name}</strong> and start <strong>{next.name}</strong> ({tripRange(next)}, {tripYear(next)}, {storyOf(next).name})? This
+            clears the current trip for the whole crew.
           </div>
           <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
             <Btn size="sm" variant="danger" onClick={()=>setStep(2)}>Yes, continue</Btn>
@@ -5979,7 +6078,7 @@ export function TripManager({ctx}){
       <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,flexWrap:"wrap"}}>
         <div>
           <div style={{fontFamily:"'Cinzel',serif",fontSize:13,color:T.text,fontWeight:700}}>{p.name}</div>
-          <div style={{fontSize:11,color:T.hint}}>{p.place} · {tripRange(p)}, {tripYear(p)} · {p.attendees?.length||0} attended</div>
+          <div style={{fontSize:11,color:T.hint}}>{p.place} · {tripRange(p)}, {tripYear(p)} · {storyOf(p).name} · {p.attendees?.length||0} attended</div>
         </div>
         <Btn size="sm" variant="ghost" ariaLabel={`${open?.id===p.id?"Close":"View"} ${p.name}`} onClick={()=>view(p)}>{open?.id===p.id?"Close":"View"}</Btn>
       </div>
@@ -6008,7 +6107,7 @@ function TripArchiveView({trip,data}){
   return <div>
     {section("Attended",(trip.attendees||[]).map(a=>{
       const u=people[a.id]||{};
-      return [a.name, u.crewRank, u.deposit?"deposit paid":null, NARRATIVE_ROLES[u.narrativeRole]?.title,
+      return [a.name, u.crewRank, u.deposit?"deposit paid":null, storyOf(trip).roles[u.narrativeRole]?.title,
         u.gamesPlayed?.length?`played ${u.gamesPlayed.join(", ")}`:null].filter(Boolean).join(" · ");
     }))}
     {section("Location",[trip.place, trip.address, settings.itinMeta?.checkInDay&&`Check in ${settings.itinMeta.checkIn} on ${settings.itinMeta.checkInDay}`,
@@ -6087,8 +6186,9 @@ export function WelcomeTourManager({ctx}){
 export function NarrativeManager({ctx}){
   const {users,doAssignNarrativeRole,showToast}=ctx;
   const uList=Object.entries(users).map(([id,u])=>({...u,id}));
-  const factions=Object.entries(NARRATIVE_FACTIONS);
-  const roles=Object.entries(NARRATIVE_ROLES);
+  const story=storyOf(ctx.trip);
+  const factions=Object.entries(story.factions);
+  const roles=Object.entries(story.roles);
   const assigned=new Set(uList.map(u=>u.narrativeRole));
 
   const randomAssign=async()=>{
@@ -6123,11 +6223,11 @@ export function NarrativeManager({ctx}){
     {/* Per-user role selectors */}
     <div style={{display:"flex",flexDirection:"column",gap:10}}>
       {uList.map(u=>{
-        const current=NARRATIVE_ROLES[u.narrativeRole];
-        const fac=current?NARRATIVE_FACTIONS[current.faction]:null;
-        const missingTitles=u.narrativeRole?requiredRoles(u.narrativeRole).filter(r=>!assigned.has(r)).map(r=>NARRATIVE_ROLES[r].title):[];
+        const current=story.roles[u.narrativeRole];
+        const fac=current?story.factions[current.faction]:null;
+        const missingTitles=u.narrativeRole?requiredRoles(u.narrativeRole).filter(r=>!assigned.has(r)).map(r=>story.roles[r].title):[];
         const noTarget=missingTitles.length?missingTitles.join(" and "):null;
-        const stuck=u.narrativeRole?unachievableWin(u.narrativeRole,uList,u.id):null;
+        const stuck=u.narrativeRole?unachievableWin(u.narrativeRole,uList,u.id,story):null;
         return <div key={u.id} style={{background:T.bgMid,border:`1.5px solid ${fac?.border||T.border2}`,borderRadius:7,padding:"12px 14px",display:"flex",alignItems:"center",gap:12,flexWrap:"wrap"}}>
           <Avatar name={u.name} picture={u.picture} size={34}/>
           <div style={{flex:1,minWidth:0}}>
@@ -6262,13 +6362,13 @@ export function SuspectLeaderboard({scores,users,uid}){
   </div>;
 }
 
-export function RoleGuessBoard({uid,users,allScores,onRecordCheck,tripId}){
+export function RoleGuessBoard({uid,users,allScores,onRecordCheck,tripId,story=STORIES.steampunk}){
   const [guesses,setGuesses]=useState(()=>loadGuesses(uid,tripId));
   const myScore=allScores?.[uid];
   const crew=Object.entries(users||{}).filter(([id])=>id!==uid).map(([id,u])=>({...u,id}))
     .sort((a,b)=>(a.name||"").localeCompare(b.name||""));
-  const factions=Object.entries(NARRATIVE_FACTIONS);
-  const roles=Object.entries(NARRATIVE_ROLES);
+  const factions=Object.entries(story.factions);
+  const roles=Object.entries(story.roles);
   const guessFor=id=>NARRATIVE_ROLES[guesses[id]]||guesses[id]===NOT_PLAYING?guesses[id]:"";
   const marked=crew.filter(c=>guessFor(c.id)).length;
   const needMarked=minMarkedToCheck(crew.length);
@@ -6304,8 +6404,8 @@ export function RoleGuessBoard({uid,users,allScores,onRecordCheck,tripId}){
       :<div style={{display:"flex",flexDirection:"column",gap:8}}>
         {crew.map(c=>{
           const g=guessFor(c.id);
-          const role=g?NARRATIVE_ROLES[g]:null;
-          const fac=role?NARRATIVE_FACTIONS[role.faction]:null;
+          const role=g?story.roles[g]:null;
+          const fac=role?story.factions[role.faction]:null;
           return <div key={c.id} style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap",padding:"8px 10px",
             background:fac?fac.bg:T.bgMid,borderRadius:6,border:`1.5px solid ${fac?fac.border:T.border}`}}>
             <Avatar name={c.name} picture={c.picture} size={30}/>
@@ -6387,8 +6487,8 @@ function ProofPhotoPicker({photo,onPhoto,compress,hint}){
 }
 
 // ── Mission card (win condition + claim with photo proof) ─────────────────────
-export function MissionCard({roleKey,uid,users,claims,scores,onSubmit,compress,fac,gameOver}){
-  const win=resolveWin(roleKey,peopleOf(users),uid);
+export function MissionCard({roleKey,uid,users,claims,scores,onSubmit,compress,fac,gameOver,story=STORIES.steampunk}){
+  const win=resolveWin(roleKey,peopleOf(users),uid,story);
   const [picks,setPicks]=useState([]);
   const [note,setNote]=useState("");
   const [photo,setPhoto]=useState("");
@@ -6495,9 +6595,13 @@ export function NarrativeDossier({ctx}){
   // Read the live user doc: `profile` is loaded once at sign-in, so it would miss a role assigned afterwards
   const me=(authUser&&users?.[authUser.uid])||profile;
   const roleKey=me?.narrativeRole;
-  const role=roleKey?NARRATIVE_ROLES[roleKey]:null;
-  const fac=role?NARRATIVE_FACTIONS[role.faction]:null;
+  const story=storyOf(ctx.trip);
+  const role=roleKey?story.roles[roleKey]:null;
+  const fac=role?story.factions[role.faction]:null;
   const [revealed,setRevealed]=useState(false);
+
+  // which story the role is told in isn't known until the trip has loaded
+  if(ctx.tripLoaded===false) return <p role="status" style={{fontSize:12,color:T.hint,marginBottom:18}}>Opening your dossier…</p>;
 
   if(!role){
     return <div style={{marginBottom:18}}>
@@ -6579,15 +6683,15 @@ export function NarrativeDossier({ctx}){
 
         {/* Win condition and claim */}
         {authUser&&<MissionCard roleKey={roleKey} uid={authUser.uid} users={users} claims={missionClaims} scores={suspectScores}
-          onSubmit={doSubmitMissionClaim} compress={proofCompress} fac={fac} gameOver={outcome?.gameOver}/>}
+          onSubmit={doSubmitMissionClaim} compress={proofCompress} fac={fac} gameOver={outcome?.gameOver} story={story}/>}
 
         {/* How each side is doing */}
-        {outcome&&<TeamStandings outcome={outcome}/>}
+        {outcome&&<TeamStandings outcome={outcome} story={story}/>}
 
         {/* Field intelligence note */}
         <Card style={{border:`1.5px solid ${T.amber}44`,background:T.bgMid}}>
           <div style={{fontSize:11,fontWeight:700,color:T.amber,textTransform:"uppercase",letterSpacing:".08em",marginBottom:8,fontFamily:"'Cinzel',serif"}}>
-            ⚠️ Field Intelligence
+            ⚠️ {story.fieldNote}
           </div>
           <p style={{fontSize:12,color:T.muted,lineHeight:1.7,margin:0,fontStyle:"italic"}}>
             {role.suspectHint}
@@ -6595,7 +6699,7 @@ export function NarrativeDossier({ctx}){
         </Card>
 
         {/* Private guesses about the rest of the crew */}
-        {authUser&&<RoleGuessBoard uid={authUser.uid} users={users} allScores={suspectScores} onRecordCheck={doRecordSuspectCheck} tripId={ctx.trip?.id}/>}
+        {authUser&&<RoleGuessBoard uid={authUser.uid} users={users} allScores={suspectScores} onRecordCheck={doRecordSuspectCheck} tripId={ctx.trip?.id} story={story}/>}
 
         {/* Reseal button */}
         <div style={{textAlign:"center",marginTop:18}}>
@@ -7309,7 +7413,7 @@ ONLY recommend games from the list above — never suggest games not in it. Reco
     setLoading(true); setResult(null); setError(null); setHistory([]);
     try {
       const prompt = buildPrompt();
-      const text = await askGemini(prompt);
+      const text = await askGemini(prompt, [], storyOf(trip));
       setResult(text);
       setHistory([
         {role:"user",  parts:[{text:prompt}]},
@@ -7328,7 +7432,7 @@ ONLY recommend games from the list above — never suggest games not in it. Reco
     const q = followUp.trim();
     setFollowUp("");
     try {
-      const reply = await askGemini(q, history);
+      const reply = await askGemini(q, history, storyOf(trip));
       setResult(reply);
       setHistory(h=>[...h,
         {role:"user",  parts:[{text:q}]},
@@ -7569,7 +7673,9 @@ export function CrewAssistant({ctx}){
 
   const firstName = profile?.name?.split(" ")[0] || "Crew";
   const myRoleKey = users?.[authUser?.uid]?.narrativeRole || profile?.narrativeRole;
-  const welcomeMsg = () => ({role:"model", text:`🏴‍☠️ Ahoy, ${firstName}! Sky-pirate automaton at your service. Ask me about games, food, duties, the schedule, or how to use the app.`});
+  const story = storyOf(ctx.trip);
+  // the greeting is worded when shown, not when stored: the trip (and so the voice) can arrive after this mounts
+  const welcomeMsg = () => ({role:"model", welcome:true});
 
   const [open,       setOpen]      = useState(false);
   const [messages,   setMessages]  = useState([welcomeMsg()]);
@@ -7609,15 +7715,6 @@ export function CrewAssistant({ctx}){
 
     return tips;
   },[authUser?.uid, deckHands, food, supplies, games]);
-
-  // Update welcome message when profile loads (name may not be available on first render)
-  useEffect(()=>{
-    setMessages(m=>{
-      if(m.length===1 && m[0].role==="model") return [welcomeMsg()];
-      return m;
-    });
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  },[profile?.name]);
 
   // Auto-popup once per browser session (see assistantPopupDone): not if it already happened, and not if the user opened the
   // chat themselves before it was due
@@ -7719,7 +7816,7 @@ export function CrewAssistant({ctx}){
     sections.push(`=== CURRENT USER: ${profile?.name||"Crew"} (${profile?.crewRank||"Enlisted"}) ===`);
 
     const crewNames = Object.entries(users||{}).filter(([id])=>id!==authUser?.uid).map(([,u])=>u?.name);
-    sections.push(...buildLoreContext(myRoleKey, Math.random, crewNames));
+    sections.push(...buildLoreContext(myRoleKey, Math.random, crewNames, story));
 
     sections.push("=== CLOSING TIP (end any game-related answer with exactly this line) ===");
     sections.push(closingTip || `Tip: ${HUSS_TIP}`);
@@ -7743,7 +7840,7 @@ export function CrewAssistant({ctx}){
     sections.push("INSTALL APP on iPhone: Open in Safari -> tap Share button -> Add to Home Screen.");
     sections.push("INSTALL APP on Android: Tap three-dot menu in Chrome -> Install App or Add to Home Screen.");
     sections.push("AI GAME RECOMMENDER: Cargo Hold tab -> tap Recommend button -> set player count, mood, duration -> tap What Should We Play.");
-    sections.push("THIS CHAT ASSISTANT: Tap the pirate flag button in the bottom-right corner of any page. Ask anything about games, food, schedule, duties, or how to use the app.");
+    sections.push(`THIS CHAT ASSISTANT: Tap the ${story.assistant.button} in the bottom-right corner of any page. Ask anything about games, food, schedule, duties, or how to use the app.`);
 
     return sections.join("\n");
   };
@@ -7771,7 +7868,7 @@ export function CrewAssistant({ctx}){
     const matcher = await getBggMatcher();
 
     // Always inject fresh Firestore snapshot
-    const ctx_snapshot = buildAllContext(matcher, pickChatTip(myRoleKey));
+    const ctx_snapshot = buildAllContext(matcher, pickChatTip(myRoleKey, Math.random, story));
 
     // BGG lookup — if question mentions a specific game name, fetch BGG data
     let bggContext = "";
@@ -7820,7 +7917,7 @@ export function CrewAssistant({ctx}){
     console.log("[Assistant context sent — lines:", ctx_snapshot.split("\n").length, bggContext ? "| BGG data included" : "");
     const contextPrefix = `[Current Firestore data:\n${ctx_snapshot}${bggContext}]\n\nUser question: `;
     try {
-      const reply = await askGemini(contextPrefix + text, history);
+      const reply = await askGemini(contextPrefix + text, history, story);
       setMessages(m=>[...m, {role:"model", text:reply}]);
     } catch(e) {
       setMessages(m=>[...m, {role:"model", text:`⚠️ ${e.message||"Something went wrong. Try again."}`, error:true}]);
@@ -7860,7 +7957,7 @@ export function CrewAssistant({ctx}){
           transition:"all .2s",
           color: open ? T.muted : T.bg,
         }}>
-        {open ? "✕" : "🏴‍☠️"}
+        {open ? "✕" : story.assistant.icon}
       </button>
 
       {/* Chat panel */}
@@ -7884,7 +7981,7 @@ export function CrewAssistant({ctx}){
           background:T.surface, borderBottom:`1px solid ${T.border2}`,
           padding:"12px 16px", display:"flex", alignItems:"center", gap:10, flexShrink:0,
         }}>
-          <span style={{fontSize:22}}>🏴‍☠️</span>
+          <span style={{fontSize:22}}>{story.assistant.icon}</span>
           <div style={{flex:1}}>
             <div style={{fontFamily:"'Cinzel',serif",fontSize:13,fontWeight:700,color:T.amber,letterSpacing:".04em"}}>Crew Assistant</div>
             <div style={{fontSize:10,color:T.hint}}>Powered by Gemini · Cottage Con {tripYear(ctx.trip)}</div>
@@ -7907,7 +8004,7 @@ export function CrewAssistant({ctx}){
                 width:28,height:28,borderRadius:"50%",background:T.surface,
                 border:`1px solid ${T.border2}`,display:"flex",alignItems:"center",
                 justifyContent:"center",fontSize:14,flexShrink:0,alignSelf:"flex-end",
-              }}>⚙️</div>}
+              }}>{story.assistant.avatar}</div>}
               <div style={{
                 maxWidth:"78%",
                 padding:"9px 13px",
@@ -7918,7 +8015,7 @@ export function CrewAssistant({ctx}){
                 border:m.role==="model"?`1px solid ${T.border}`:"none",
                 whiteSpace:"pre-wrap", wordBreak:"break-word",
               }}>
-                {m.role==="model" ? <BggLinkText text={m.text}/> : m.text}
+                {m.role==="model" ? <BggLinkText text={m.welcome ? story.assistant.greeting(firstName) : m.text}/> : m.text}
               </div>
               {m.role==="user"&&<Avatar name={profile?.name} picture={profile?.picture} size={28}/>}
             </div>
@@ -7926,7 +8023,7 @@ export function CrewAssistant({ctx}){
 
           {/* Typing indicator */}
           {loading&&<div style={{display:"flex",gap:8,alignItems:"flex-end"}}>
-            <div style={{width:28,height:28,borderRadius:"50%",background:T.surface,border:`1px solid ${T.border2}`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:14}}>🏴‍☠️</div>
+            <div style={{width:28,height:28,borderRadius:"50%",background:T.surface,border:`1px solid ${T.border2}`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:14}}>{story.assistant.icon}</div>
             <div style={{padding:"10px 14px",borderRadius:"12px 12px 12px 4px",background:T.surface,border:`1px solid ${T.border}`}}>
               <div style={{display:"flex",gap:4,alignItems:"center"}}>
                 {[0,1,2].map(i=>(

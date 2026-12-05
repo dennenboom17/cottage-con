@@ -65,7 +65,7 @@ const world = () => ({
   },
   bggIndex: { current: { games: '[]' } },
 })
-const NEXT = { id: 'trip-2027-11-25-x', name: 'Cottage Con 2027', place: 'The Red Lodge', startDate: '2027-11-25', dayCount: 4, departureTime: '16:30' }
+const NEXT = { id: 'trip-2027-11-25-x', name: 'Cottage Con 2027', place: 'The Red Lodge', startDate: '2027-11-25', dayCount: 4, departureTime: '16:30', theme: 'steampunk' }
 const run = (over = {}) => startNewTrip({ current: {}, next: NEXT, address: '2 New Road', attendeeIds: ['me', 'ann'], archivedBy: 'me', now: 1000, ...over })
 const OLD = DEFAULT_TRIP.id
 const item = (col, id) => store.tripArchiveItems?.[`${OLD}__${col}__${id}`]?.data
