@@ -167,6 +167,7 @@ describe('end to end in the app', () => {
     await screen.findByRole('navigation', { name: 'Main' })
     // the server answers with the duty slots (Deck Hands waits for that before showing anything)
     await vi.waitFor(() => expect(onSnapshot.mock.calls.find(([ref]) => ref.name === 'deckHands')?.findLast((a) => typeof a === 'function')).toBeTypeOf('function'))
+    act(() => onSnapshot.mock.calls.find(([ref]) => ref.name === 'settings').findLast((a) => typeof a === 'function')(snapshot({})))
     act(() => onSnapshot.mock.calls.find(([ref]) => ref.name === 'deckHands').findLast((a) => typeof a === 'function')(snapshot({ a: { id: 'a', day: 'Nov 26', type: 'prep', task: 'Task', claimedBy: null } })))
     return userEvent.setup()
   }
@@ -174,7 +175,7 @@ describe('end to end in the app', () => {
 
   it('tapping Crew opens Deck Hands at the crew roster, in a linkable URL', async () => {
     const user = await openApp()
-    await screen.findByText(/Departure Countdown/)
+    await screen.findByText(/Departure Countdown|All hands on deck/)
     window.scrollTo.mockClear()
     await user.click(tile('Crew'))
     await vi.waitFor(() => expect(scrolled()).toContain('section-crew'))
@@ -184,7 +185,7 @@ describe('end to end in the app', () => {
 
   it('tapping Open Duties opens Deck Hands at the duties', async () => {
     const user = await openApp()
-    await screen.findByText(/Departure Countdown/)
+    await screen.findByText(/Departure Countdown|All hands on deck/)
     await user.click(tile('Open Duties'))
     await vi.waitFor(() => expect(scrolled()).toContain('section-duties'))
     expect(scrolled()).not.toContain('section-crew')
@@ -193,7 +194,7 @@ describe('end to end in the app', () => {
 
   it('choosing Deck Hands from the nav bar still starts at the top, with no section', async () => {
     const user = await openApp()
-    await screen.findByText(/Departure Countdown/)
+    await screen.findByText(/Departure Countdown|All hands on deck/)
     await user.click(tile('Crew'))
     await vi.waitFor(() => expect(window.location.hash).toBe('#/deckhands/crew'))
     window.scrollTo.mockClear(); Element.prototype.scrollIntoView.mockClear()
@@ -205,12 +206,12 @@ describe('end to end in the app', () => {
 
   it('Back from a section returns to the Bridge, at the top', async () => {
     const user = await openApp()
-    await screen.findByText(/Departure Countdown/)
+    await screen.findByText(/Departure Countdown|All hands on deck/)
     await user.click(tile('Crew'))
     await vi.waitFor(() => expect(window.location.hash).toBe('#/deckhands/crew'))
     window.scrollTo.mockClear()
     act(() => { window.history.back() })
-    expect(await screen.findByText(/Departure Countdown/)).toBeInTheDocument()
+    expect(await screen.findByText(/Departure Countdown|All hands on deck/)).toBeInTheDocument()
     expect(window.scrollTo).toHaveBeenCalledWith(0, 0)
   })
 
@@ -233,7 +234,7 @@ describe('end to end in the app', () => {
   it('treats an unknown section as a bad link and lands on the Bridge', async () => {
     window.history.replaceState(null, '', '#/deckhands/bogus')
     await openApp()
-    expect(await screen.findByText(/Departure Countdown/)).toBeInTheDocument()
+    expect(await screen.findByText(/Departure Countdown|All hands on deck/)).toBeInTheDocument()
     expect(window.location.hash).toBe('#/dashboard')
   })
 })

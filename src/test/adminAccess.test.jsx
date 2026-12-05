@@ -63,7 +63,7 @@ describe('only admins see the Engine Room', () => {
   it('sends a non-admin who follows an Engine Room link to the Bridge', async () => {
     window.history.replaceState(null, '', '#/engineroom')
     await openApp(crew())
-    expect(await screen.findByText(/Departure Countdown/)).toBeInTheDocument()
+    expect(await screen.findByText(/Departure Countdown|All hands on deck/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /itinerary days/i })).not.toBeInTheDocument()
     expect(window.location.hash).toBe('#/dashboard')
   })
@@ -79,7 +79,7 @@ describe('only admins see the Engine Room', () => {
     await openApp(crew())
     act(() => { window.location.hash = '#/engineroom' })
     await vi.waitFor(() => expect(window.location.hash).toBe('#/dashboard')) // sent back to the Bridge
-    expect(await screen.findByText(/Departure Countdown/)).toBeInTheDocument()
+    expect(await screen.findByText(/Departure Countdown|All hands on deck/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /itinerary days/i })).not.toBeInTheDocument()
   })
 
@@ -95,7 +95,7 @@ describe('only admins see the Engine Room', () => {
     await user.click(engineTab())
     await screen.findByRole('button', { name: /itinerary days/i })
     act(() => listenerFor('users')(snapshot(crew())))
-    expect(await screen.findByText(/Departure Countdown/)).toBeInTheDocument()
+    expect(await screen.findByText(/Departure Countdown|All hands on deck/)).toBeInTheDocument()
     expect(engineTab()).not.toBeInTheDocument()
   })
 
@@ -187,7 +187,7 @@ describe('before any admin exists', () => {
     await openCrewRanks(user)
     act(() => listenerFor('users')(snapshot({ ...crew(), a: doc('a', 'Ann', { isAdmin: true }) })))
     // Mia is not the admin who was ticked, so the Engine Room closes on her
-    expect(await screen.findByText(/Departure Countdown/)).toBeInTheDocument()
+    expect(await screen.findByText(/Departure Countdown|All hands on deck/)).toBeInTheDocument()
     expect(engineTab()).not.toBeInTheDocument()
   })
 

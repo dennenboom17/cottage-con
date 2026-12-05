@@ -27,7 +27,11 @@ async function openApp(profileOver = {}) {
   await vi.waitFor(() => expect(listener('deckHands')).toBeTypeOf('function'))
   return userEvent.setup()
 }
-const deliver = (name, docs, metadata) => act(() => listener(name)(snapshot(docs, metadata)))
+// the trip settings arrive with the duty list (Deck Hands waits for both)
+const deliver = (name, docs, metadata) => act(() => {
+  if (name === 'deckHands' && !metadata?.fromCache) listener('settings')(snapshot({}))
+  listener(name)(snapshot(docs, metadata))
+})
 const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 50)) })
 
 beforeEach(() => {
@@ -72,7 +76,7 @@ describe('Deck Hands before the server has answered', () => {
 
   it('does nothing either when the user arrives from the Bridge before the data has loaded', async () => {
     const user = await openApp()
-    await screen.findByText(/Departure Countdown/)
+    await screen.findByText(/Departure Countdown|All hands on deck/)
     await user.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: /Deck Hands/ }))
     await settle()
     expect(screen.getByText('Loading the roster…')).toBeInTheDocument()

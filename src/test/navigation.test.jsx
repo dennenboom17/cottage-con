@@ -21,7 +21,7 @@ async function openApp() {
 }
 const topNav = () => screen.getByRole('navigation', { name: 'Main' })
 const tab = (name) => within(topNav()).getByRole('button', { name })
-const onDashboard = () => screen.findByText(/Departure Countdown/)
+const onDashboard = () => screen.findByText(/Departure Countdown|All hands on deck/)
 const onItinerary = () => screen.findByText('Voyage Itinerary')
 const onGames = () => screen.findByRole('heading', { name: /cargo hold/i })
 
@@ -100,7 +100,7 @@ describe('the URL hash follows the page', () => {
     await openApp()
     await onItinerary()
     expect(window.location.hash).toBe('#/itinerary')
-    expect(screen.queryByText(/Departure Countdown/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Departure Countdown|All hands on deck/)).not.toBeInTheDocument()
   })
 
   it('falls back to the dashboard for a hash that is not a page', async () => {

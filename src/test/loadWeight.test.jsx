@@ -114,6 +114,7 @@ describe('Deck Hands loading', () => {
     const slot = { id: 'prep_Nov260', day: 'Nov 26', type: 'prep', task: 'Grocery run', claimedBy: 'ann', claimedByName: 'Ann' }
     act(() => listenerFor('deckHands')(snapshot({ [slot.id]: slot }, { fromCache: true })))
     expect(screen.getByText('Loading the roster…')).toBeInTheDocument()
+    act(() => listenerFor('settings')(snapshot({}, { fromCache: false })))
     act(() => listenerFor('deckHands')(snapshot({ [slot.id]: slot }, { fromCache: false }))) // metadata-only change
     expect(await screen.findByText('Ann')).toBeInTheDocument()
   })

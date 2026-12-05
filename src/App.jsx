@@ -6,7 +6,7 @@ import {
   signOut, updateProfile, sendPasswordResetEmail, sendEmailVerification,
 } from "firebase/auth";
 import {
-  getFirestore, doc, setDoc, getDoc, deleteDoc, query, where,
+  getFirestore, doc, setDoc, getDoc, deleteDoc, query, where, getDocs, getDocFromServer, getDocsFromServer,
   collection, onSnapshot,
 } from "firebase/firestore";
 import {
@@ -40,7 +40,7 @@ const GEMINI_API_KEY = import.meta.env.VITE_GEMINI_API_KEY || "";
 const GEMINI_MODEL   = "gemini-3.5-flash-lite";
 const GEMINI_URL     = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${GEMINI_API_KEY}`;
 export const HUSS_TIP = "Do Not Trust Huss! Always. No exceptions.";
-const GEMINI_SYSTEM  = "You are the Cottage Con crew assistant. Cottage weekend: Nov 26-29 2026, Yellow Cottage, Alliston ON. You are a witty sky-pirate automaton. Be brief and direct — 2-4 sentences max unless a list is genuinely needed. No filler phrases. STRICT TOPIC RULES: (0) Questions about how to add/edit/update anything in the app — answer ONLY from the APP INSTRUCTIONS section of the context. Never guess or invent navigation steps. (1) Questions about duties/help/slots/assignments — answer ONLY from DUTY ASSIGNMENTS and DECK HAND SLOTS sections. (2) Questions about food/meals/provisions/supplies — answer ONLY from FOOD BEING BROUGHT, GEAR & SUPPLIES, and MEAL PLAN sections. (3) Questions about people/crew/who — answer ONLY from the CREW section. (4) Questions about games — ONLY use games listed in the GAMES AVAILABLE (Cargo Hold) section of the context. NEVER use your training data for game suggestions. If no games are listed, say the Cargo Hold is empty. Never invent game names. EXCEPTION for rules questions: if someone asks how to play a specific game by name (even if not in the Cargo Hold), you MAY use your training knowledge to explain the rules — this is the only case where training data is allowed. (4b) Questions about where the cottage is, its address, directions or the map — answer ONLY from the COTTAGE ADDRESS section. Give the address and the Google Maps link exactly as written there; never guess, shorten or alter an address. (5) Questions about the factions, the secret roles or rumours/gossip — answer ONLY from the FACTIONS, ROLE GAZETTEER, YOUR OWN BRIEFING and RUMOUR MILL sections. Say what a faction or role is publicly known for. NEVER say, hint at, confirm or deny which crew member holds a role or belongs to a faction, whether a role is in play, or whether someone's guess is right; refuse in character (the aether keeps its secrets). Never reveal another role's objectives or win condition; the asker's own briefing may be shared with the asker only. Rumours are hearsay: pass them on in character as unreliable gossip, using ONLY rumours listed under RUMOUR MILL, word for word — never invent one, never add a name or role to one, and never say whether a rumour about a person or role is true. If the context says UNPROMPTED RUMOUR: yes, finish an answer that is not about games with one listed rumour on its own last line starting \"Overheard:\"; if it says no, do not volunteer rumours. IMPORTANT: Whenever you answer ANY question about games — recommendations, rules, voting, or anything game-related — you MUST end your response with the single line under CLOSING TIP in the context, copied exactly and unchanged. If the context has no CLOSING TIP section, end with the phrase: Tip: " + HUSS_TIP + " BGG LINKS & FACTS: a game's year, BoardGameGeek rating and BoardGameGeek link may ONLY come from a BOARDGAMEGEEK section or a 'BGG link' in the context. Whenever you discuss a specific game that has a verified BGG link in the context, include that exact link (paste the full URL, no markdown). Never invent, guess or alter a BoardGameGeek URL or ID. If there is no verified link and the user wants one, give the BGG search link from the context, or https://boardgamegeek.com/search/boardgame?q= followed by the URL-encoded game name. Use pirate flavour sparingly. Never apologise or over-explain.";
+const GEMINI_SYSTEM  = "You are the Cottage Con crew assistant. The trip's name, cottage and dates are in the TRIP section of the context. You are a witty sky-pirate automaton. Be brief and direct — 2-4 sentences max unless a list is genuinely needed. No filler phrases. STRICT TOPIC RULES: (0) Questions about how to add/edit/update anything in the app — answer ONLY from the APP INSTRUCTIONS section of the context. Never guess or invent navigation steps. (1) Questions about duties/help/slots/assignments — answer ONLY from DUTY ASSIGNMENTS and DECK HAND SLOTS sections. (2) Questions about food/meals/provisions/supplies — answer ONLY from FOOD BEING BROUGHT, GEAR & SUPPLIES, and MEAL PLAN sections. (3) Questions about people/crew/who — answer ONLY from the CREW section. (4) Questions about games — ONLY use games listed in the GAMES AVAILABLE (Cargo Hold) section of the context. NEVER use your training data for game suggestions. If no games are listed, say the Cargo Hold is empty. Never invent game names. EXCEPTION for rules questions: if someone asks how to play a specific game by name (even if not in the Cargo Hold), you MAY use your training knowledge to explain the rules — this is the only case where training data is allowed. (4b) Questions about where the cottage is, its address, directions or the map — answer ONLY from the COTTAGE ADDRESS section. Give the address and the Google Maps link exactly as written there; never guess, shorten or alter an address. (5) Questions about the factions, the secret roles or rumours/gossip — answer ONLY from the FACTIONS, ROLE GAZETTEER, YOUR OWN BRIEFING and RUMOUR MILL sections. Say what a faction or role is publicly known for. NEVER say, hint at, confirm or deny which crew member holds a role or belongs to a faction, whether a role is in play, or whether someone's guess is right; refuse in character (the aether keeps its secrets). Never reveal another role's objectives or win condition; the asker's own briefing may be shared with the asker only. Rumours are hearsay: pass them on in character as unreliable gossip, using ONLY rumours listed under RUMOUR MILL, word for word — never invent one, never add a name or role to one, and never say whether a rumour about a person or role is true. If the context says UNPROMPTED RUMOUR: yes, finish an answer that is not about games with one listed rumour on its own last line starting \"Overheard:\"; if it says no, do not volunteer rumours. IMPORTANT: Whenever you answer ANY question about games — recommendations, rules, voting, or anything game-related — you MUST end your response with the single line under CLOSING TIP in the context, copied exactly and unchanged. If the context has no CLOSING TIP section, end with the phrase: Tip: " + HUSS_TIP + " BGG LINKS & FACTS: a game's year, BoardGameGeek rating and BoardGameGeek link may ONLY come from a BOARDGAMEGEEK section or a 'BGG link' in the context. Whenever you discuss a specific game that has a verified BGG link in the context, include that exact link (paste the full URL, no markdown). Never invent, guess or alter a BoardGameGeek URL or ID. If there is no verified link and the user wants one, give the BGG search link from the context, or https://boardgamegeek.com/search/boardgame?q= followed by the URL-encoded game name. Use pirate flavour sparingly. Never apologise or over-explain.";
 
 export async function askGemini(prompt, history = []) {
   if(!GEMINI_API_KEY)
@@ -1291,6 +1291,172 @@ export const avColor     = (n="") => AV_COLORS[(n.charCodeAt(0)||0)%AV_COLORS.le
 export const uid         = ()     => Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 export const fsSet = (col,id,data) => setDoc(doc(db,col,id), data, {merge:true});
 export const fsDel = (col,id)      => deleteDoc(doc(db,col,id));
+
+// ── Trips ─────────────────────────────────────────────────────────────────────
+// The current trip lives in settings/trip. Until someone starts a new one there is no such doc and DEFAULT_TRIP applies.
+export const DEFAULT_TRIP = { id:"trip-2026-11-26", name:"Cottage Con 2026", place:"The Yellow Cottage", startDate:"2026-11-26", dayCount:4, departureTime:"15:00" };
+export const MAX_TRIP_DAYS = 14;
+const MONTHS   = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const WEEKDAYS = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+
+// "2026-11-26" → a local date, or null when it isn't a real date
+export function parseTripDate(value){
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value || "");
+  if(!m) return null;
+  const d = new Date(+m[1], +m[2]-1, +m[3]);
+  return d.getMonth() === +m[2]-1 && d.getDate() === +m[3] ? d : null;
+}
+export function normalizeTrip(t){
+  const trip = { ...DEFAULT_TRIP };
+  for(const k of ["id","name","place"]) if(typeof t?.[k]==="string" && t[k].trim()) trip[k] = t[k].trim();
+  if(parseTripDate(t?.startDate)) trip.startDate = t.startDate;
+  if(Number.isInteger(t?.dayCount) && t.dayCount>=1 && t.dayCount<=MAX_TRIP_DAYS) trip.dayCount = t.dayCount;
+  if(/^([01]\d|2[0-3]):[0-5]\d$/.test(t?.departureTime || "")) trip.departureTime = t.departureTime;
+  return trip;
+}
+// The trip's days: {date:"Thursday, Nov 26", short:"Nov 26", label, icon}
+export function tripDays(t){
+  const trip = normalizeTrip(t), start = parseTripDate(trip.startDate), last = trip.dayCount-1;
+  return Array.from({length:trip.dayCount}, (_,i)=>{
+    const d = new Date(start.getFullYear(), start.getMonth(), start.getDate()+i);
+    const short = `${MONTHS[d.getMonth()]} ${d.getDate()}`;
+    return {
+      date: `${WEEKDAYS[d.getDay()]}, ${short}`, short,
+      label: i===0 ? "Arrival Day" : i===last ? "Departure Day" : "Full Day",
+      icon:  i===0 ? "⚓" : i===last ? "🚀" : i%2 ? "⚙️" : "🎲",
+    };
+  });
+}
+// "Nov 26–29", "Nov 30–Dec 3" or "Nov 26"
+export function tripRange(t){
+  const days = tripDays(t), a = days[0].short, b = days[days.length-1].short;
+  if(a===b) return a;
+  return a.split(" ")[0]===b.split(" ")[0] ? `${a}–${b.split(" ")[1]}` : `${a}–${b}`;
+}
+export const tripYear  = t => parseTripDate(normalizeTrip(t).startDate).getFullYear();
+export const tripPlace = t => normalizeTrip(t).place.replace(/^the\s+/i, ""); // "Yellow Cottage"
+export function departureAt(t){
+  const trip = normalizeTrip(t), d = parseTripDate(trip.startDate), [h,m] = trip.departureTime.split(":").map(Number);
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, m).getTime();
+}
+// "Thu Nov 26 · 3:00 PM"
+export function departureLabel(t){
+  const trip = normalizeTrip(t), day = tripDays(trip)[0], [h,m] = trip.departureTime.split(":").map(Number);
+  return `${day.date.slice(0,3)} ${day.short} · ${h%12||12}:${String(m).padStart(2,"0")} ${h<12?"AM":"PM"}`;
+}
+const checkDayLabel = day => day.date.replace(",", ""); // "Thursday Nov 26"
+
+// The duty list for a new trip: the same prep and cleanup tasks on the new days, with nobody signed up. Days are matched by
+// position (first to first, last to last, a day without duties stays without); a longer trip repeats the last middle day,
+// a shorter one drops later middle days. Slots on days outside the old trip are not carried.
+export function carryDutySlots(slots, oldDays, newDays){
+  const all = Object.values(slots || {}).filter(x=>x?.task && x.day);
+  const last = oldDays.length-1;
+  const source = i => {
+    if(i===0) return oldDays[0].short;
+    if(i===newDays.length-1) return oldDays[last].short;
+    return oldDays[Math.min(i, Math.max(last-1, 0))].short;
+  };
+  const out = [];
+  newDays.forEach((day,i)=>{
+    for(const type of ["prep","cleanup"]){
+      all.filter(x=>x.day===source(i) && (x.type||"prep")===type)
+        .sort((a,b)=>String(a.id).localeCompare(String(b.id), undefined, {numeric:true}))
+        .forEach((x,n)=>{
+          const id = `${type==="prep"?"prep":"clean"}_${day.short.replace(" ","")}${n}`; // the ids doInitDeckHands uses
+          out.push({ id, day:day.short, type, task:x.task, claimedBy:null, claimedByName:"" });
+        });
+    }
+  });
+  return out;
+}
+
+// Everything that belongs to one trip. Archived copies go to tripArchiveItems; the summary (with who attended) to tripArchive.
+const TRIP_COLLECTIONS = ["users","games","food","supplies","voyageMenu","deckHands","receipts","itinerary","suspectScores","missionClaims","missionProofs","settings"];
+// emptied for the new trip (crew stay, the duty list is rewritten, settings are handled one by one)
+const TRIP_CLEARED = ["games","food","supplies","voyageMenu","receipts","itinerary","suspectScores","missionClaims","missionProofs"];
+
+const readFromServer = async ref => { const d={}; (await getDocsFromServer(ref)).forEach(x=>d[x.id]=x.data()); return d; };
+const inBatches = async (jobs, size=8) => { for(let i=0;i<jobs.length;i+=size) await Promise.all(jobs.slice(i,i+size).map(job=>job())); };
+// What is worth keeping about a crew member: no sign-in history, device or notification token, and no oversized picture
+function archivedUser(u){
+  const keep = {};
+  for(const k of ["id","name","dietary","crewRank","deposit","narrativeRole","gamesPlayed","picture"]) if(u[k]!==undefined) keep[k]=u[k];
+  if((keep.picture||"").length > PROFILE_PHOTO_MAX_CHARS) delete keep.picture;
+  return keep;
+}
+
+// Archives the current trip, then resets the app for the next one. The order matters: everything is read from the server
+// and copied before anything is removed, so a failure while archiving loses nothing. If clearing fails part way, running it
+// again finishes the job: an archive that is already complete is only added to, never overwritten with half-cleared data.
+export async function startNewTrip({ current, next, address, attendeeIds, archivedBy, now=Date.now() }){
+  let phase = "archive";
+  try{
+    const from = normalizeTrip(current), to = normalizeTrip(next);
+    if(from.id===to.id) throw new Error("The new trip needs its own id.");
+    const before = await getDocFromServer(doc(db,"tripArchive",from.id));
+    const resuming = before.exists() && !!before.data()?.status;
+    const live = {};
+    for(const col of TRIP_COLLECTIONS) live[col] = await readFromServer(collection(db,col));
+    const archived = resuming ? await readFromServer(query(collection(db,"tripArchiveItems"), where("tripId","==",from.id))) : {};
+    const itemId = (col,id) => `${from.id}__${col}__${id}`;
+
+    const writes = [];
+    for(const col of TRIP_COLLECTIONS){
+      // duties were archived in full the first time; what is there now may be the new trip's list
+      if(resuming && col==="deckHands") continue;
+      for(const [id,data] of Object.entries(live[col])){
+        if(resuming && (archived[itemId(col,id)] || col==="settings")) continue;
+        const kept = col==="users" ? archivedUser({...data, id}) : data;
+        writes.push(()=>fsSet("tripArchiveItems", itemId(col,id), { tripId:from.id, col, docId:id, data:kept }));
+      }
+    }
+    await inBatches(writes);
+    const attendees = attendeeIds.map(id=>({ id, name:live.users[id]?.name || "Crew member" }));
+    await fsSet("tripArchive", from.id, { ...from, address:resuming ? before.data().address||"" : cottageAddress(live.settings.itinMeta),
+      attendees, archivedAt:now, archivedBy, status:"archived" });
+
+    phase = "clear";
+    const archivedOf = col => Object.values(archived).filter(x=>x.col===col);
+    const oldSlots = resuming ? Object.fromEntries(archivedOf("deckHands").map(x=>[x.docId,x.data])) : live.deckHands;
+    const oldMeta = (resuming ? archivedOf("settings").find(x=>x.docId==="itinMeta")?.data : live.settings.itinMeta) || {};
+    const days = tripDays(to);
+    // the new duty list is written before the old one is removed, so nobody's app sees an empty list and fills in defaults
+    const slots = carryDutySlots(oldSlots, tripDays(from), days);
+    await inBatches(slots.map(sl=>()=>fsSet("deckHands", sl.id, sl)));
+    const keepSlots = new Set(slots.map(sl=>sl.id));
+    await inBatches(Object.keys(live.deckHands).filter(id=>!keepSlots.has(id)).map(id=>()=>fsDel("deckHands", id)));
+    // only what was just read (and so is in the archive) is removed
+    await inBatches(TRIP_CLEARED.flatMap(col=>Object.keys(live[col]).map(id=>()=>fsDel(col, id))));
+    await inBatches(Object.keys(live.users).map(id=>()=>fsSet("users", id, { deposit:false, narrativeRole:null, gamesPlayed:[] })));
+    await fsDel("settings","costCalc");
+    await fsDel("settings","teamVictory");
+    await fsSet("settings","itinMeta", {
+      checkIn: oldMeta.checkIn || "3 PM", checkOut: oldMeta.checkOut || "11 AM",
+      checkInDay: checkDayLabel(days[0]), checkOutDay: checkDayLabel(days[days.length-1]),
+      parkingNote: oldMeta.parkingNote || "", address: (address||"").trim(),
+    });
+    await fsSet("settings","trip", to); // last: until this is written the old trip is still the current one
+    await fsSet("tripArchive", from.id, { status:"complete" });
+  }catch(e){
+    e.phase = phase;
+    throw e;
+  }
+}
+
+export async function fetchTripArchives(){
+  const list=[]; (await getDocs(collection(db,"tripArchive"))).forEach(x=>list.push({ ...x.data(), id:x.id }));
+  return list.sort((a,b)=>String(b.startDate).localeCompare(String(a.startDate)));
+}
+// → {games:[…], food:[…], …}, each entry with its original id
+export async function fetchTripArchive(tripId){
+  const by = Object.fromEntries(TRIP_COLLECTIONS.map(c=>[c,[]]));
+  (await getDocs(query(collection(db,"tripArchiveItems"), where("tripId","==",tripId)))).forEach(x=>{
+    const item = x.data();
+    by[item.col]?.push({ ...item.data, id:item.docId });
+  });
+  return by;
+}
 export const subCol = (name,set,opts) => {
   const onNext = s=>{const d={};s.forEach(x=>d[x.id]=x.data());set(d,s.metadata);};
   return opts ? onSnapshot(collection(db,name), opts, onNext) : onSnapshot(collection(db,name), onNext);
@@ -1739,7 +1905,7 @@ export function OnboardingModal({ctx}){
     {
       icon:"⚙️",
       title:"Welcome aboard, " + (profile?.name?.split(" ")[0]||"Crew") + "!",
-      subtitle:"Cottage Con · Nov 26–29 · The Yellow Cottage",
+      subtitle:`Cottage Con · ${tripRange(ctx.trip)} · ${normalizeTrip(ctx.trip).place}`,
       body:"This app is your digital companion for the weekend — track games, coordinate food, sign up for duties, and follow the itinerary. Here's a quick tour of each section.",
       note:"A secret war is being fought aboard this voyage. The Admiralty, the Gearwrights' League, and the Free Traders who answer to neither are all among the crew. Trust carefully.",
       color:T.amber,
@@ -2326,12 +2492,13 @@ export const cleanGameName = (raw = "") => raw
   .trim();
 
 
-// Fields an admin can change while someone is signed in (tour reset, role, deposit, rank, admin access). `profile` is loaded once at
+// Fields an admin can change while someone is signed in (tour reset, role, deposit, rank, admin access, new trip). `profile` is loaded once at
 // sign-in, so without this a later profile save would write the old values back over the admin's change.
-const LIVE_PROFILE_FIELDS = ["onboarded", "narrativeRole", "deposit", "crewRank", "isAdmin"];
+const LIVE_PROFILE_FIELDS = ["onboarded", "narrativeRole", "deposit", "crewRank", "isAdmin", "gamesPlayed"];
 export function syncLiveProfileFields(profile, live) {
   if (!profile || !live) return profile;
-  const changed = LIVE_PROFILE_FIELDS.filter(k => k in live && !Object.is(live[k], profile[k]));
+  const same = (a, b) => Object.is(a, b) || (Array.isArray(a) && Array.isArray(b) && JSON.stringify(a) === JSON.stringify(b));
+  const changed = LIVE_PROFILE_FIELDS.filter(k => k in live && !same(live[k], profile[k]));
   return changed.length ? { ...profile, ...Object.fromEntries(changed.map(k => [k, live[k]])) } : profile;
 }
 
@@ -2362,6 +2529,8 @@ export default function App(){
   const [suspectScores, setSuspectScores] = useState({});
   const [missionClaims, setMissionClaims] = useState({});
   const [teamSettings, setTeamSettings] = useState({});
+  const [tripSettings, setTripSettings] = useState({});
+  const [tripLoaded, setTripLoaded] = useState(false); // the server has said which trip this is
   const [view,      setViewState] = useState("login");
   const viewRef = useRef("login"); // the view the page is showing, readable from event listeners
   const [viewSection, setViewSection] = useState(null); // which section of it to scroll to (see VIEW_SECTIONS)
@@ -2394,6 +2563,7 @@ export default function App(){
     return ()=>{ window.removeEventListener("popstate", onNav); window.removeEventListener("hashchange", onNav); };
   },[]);
   const outcome = teamOutcome({users, claims:missionClaims, scores:suspectScores, settings:teamSettings, now});
+  const trip = normalizeTrip(tripSettings);
 
   useEffect(()=>onAuthStateChanged(auth, async user=>{
     setAuthUser(user??null);
@@ -2426,6 +2596,7 @@ export default function App(){
   useEffect(()=>{
     if(!authUser) return;
     setDeckHandsLoaded(false); // (re)subscribing: wait for the server again
+    setTripLoaded(false);
     let notifHistoryLoaded=false;
     const subs=[
       subCol("users",      setUsers),
@@ -2438,7 +2609,8 @@ export default function App(){
       subCol("itinerary",  setItinerary),
       subCol("suspectScores", setSuspectScores),
       subCol("missionClaims", setMissionClaims),
-      subCol("settings",   d=>{setCostSettings(d?.costCalc||{});setItinMeta(d?.itinMeta||{});setTeamSettings(d?.teamVictory||{});}),
+      subCol("settings",   (d,meta)=>{setCostSettings(d?.costCalc||{});setItinMeta(d?.itinMeta||{});setTeamSettings(d?.teamVictory||{});setTripSettings(d?.trip||{});
+        if(!meta?.fromCache) setTripLoaded(true);}, {includeMetadataChanges:true}),
       // Only notifications from the last few minutes (the margin allows for clock differences between devices); the full
       // history used to be downloaded on every load just to be skipped
       onSnapshot(query(collection(db,"notifications"), where("createdAt",">=",Date.now()-NOTIF_LOOKBACK)), s=>{
@@ -2525,8 +2697,8 @@ export default function App(){
     await fsSet("deckHands", slotId, { ...slot, claimedBy: null, claimedByName: "" });
   };
   const doInitDeckHands = async () => {
-    if(!deckHandsLoaded) return; // we can't tell which slots exist yet
-    const DAYS  = ["Nov 26","Nov 27","Nov 28","Nov 29"];
+    if(!deckHandsLoaded || !tripLoaded) return; // we can't tell which slots exist yet, or which days they are for
+    const DAYS  = tripDays(trip).map(d=>d.short);
     const PREP  = ["Grocery run","Unpack & set up","Table & game setup","Activity prep","Welcome drinks setup"];
     const CLEAN = ["Dishes & kitchen","Common area tidy","Trash & recycling","Bathroom check","Final sweep"];
     const batch = [];
@@ -2686,6 +2858,19 @@ export default function App(){
     }
   };
 
+  // Archive the current trip and start the next one — admins only (not the open-Engine-Room bootstrap)
+  const doStartNewTrip = async ({next, address, attendeeIds}) => {
+    if(!isAdmin || !tripLoaded) return { ok:false, phase:"archive" };
+    try{
+      await startNewTrip({ current:trip, next, address, attendeeIds, archivedBy:authUser.uid });
+      showToast("🧭 New trip started. The last one is in the archive.");
+      return { ok:true };
+    }catch(e){
+      console.error("[trip] failed:", e);
+      return { ok:false, phase:e.phase||"archive", message:e.message };
+    }
+  };
+
   // Crew rank — engine room override (users can also set their own in Personal Log)
   const doSetRank = async (userId, rank) => {
     const userDoc = users[userId];
@@ -2702,7 +2887,7 @@ export default function App(){
     doSaveFood,doDelFood,doSaveSupply,doDelSupply,
     doSaveMenuItem,doDelMenuItem,doClaimSlot,doUnclaimSlot,doInitDeckHands,
     doSaveReceipt,doDelReceipt,
-    doSaveItinDay,doDelItinDay,doSaveDeckSlot,doDelDeckSlot,deckHandsLoaded,doSetDeposit,doSetRank,isAdmin,canUseEngineRoom,usersReady,doSetAdmin,doRemoveCrew,doSendNotification,doSaveCostSettings,costSettings,doSaveItinMeta,itinMeta,doAssignNarrativeRole,suspectScores,doRecordSuspectCheck,missionClaims,doSubmitMissionClaim,doReviewMissionClaim,doForgiveClaimAttempt,teamOutcome:outcome,teamSettings,doSaveTeamSettings,doResetOnboarding,
+    doSaveItinDay,doDelItinDay,doSaveDeckSlot,doDelDeckSlot,deckHandsLoaded,doSetDeposit,doSetRank,isAdmin,canUseEngineRoom,usersReady,doSetAdmin,doRemoveCrew,trip,tripLoaded,doStartNewTrip,doSendNotification,doSaveCostSettings,costSettings,doSaveItinMeta,itinMeta,doAssignNarrativeRole,suspectScores,doRecordSuspectCheck,missionClaims,doSubmitMissionClaim,doReviewMissionClaim,doForgiveClaimAttempt,teamOutcome:outcome,teamSettings,doSaveTeamSettings,doResetOnboarding,
     notifPerm,notifSupported,requestPermission};
 
   return <>
@@ -3111,11 +3296,9 @@ function Shell({ctx}){
 
 
 // ── Countdown Timer ───────────────────────────────────────────────────────────
-const DEPARTURE_TIME = new Date("2026-11-26T15:00:00").getTime(); // Nov 26 3 PM local
-
-function useCountdown(){
+function useCountdown(departure){
   const calc = () => {
-    const diff = DEPARTURE_TIME - Date.now();
+    const diff = departure - Date.now();
     if(diff <= 0) return null;
     const days    = Math.floor(diff / 86400000);
     const hours   = Math.floor((diff % 86400000) / 3600000);
@@ -3125,14 +3308,16 @@ function useCountdown(){
   };
   const [time, setTime] = useState(calc);
   useEffect(()=>{
+    setTime(calc());
     const id = setInterval(()=>setTime(calc()), 1000);
     return ()=>clearInterval(id);
-  },[]);
+  },[departure]);
   return time;
 }
 
-function CountdownTimer(){
-  const time = useCountdown();
+function CountdownTimer({trip}){
+  const departure = departureAt(trip);
+  const time = useCountdown(departure);
 
   if(!time) return (
     <div style={{background:T.bgMid,border:`3px solid ${T.amber}`,borderRadius:8,padding:"18px 20px",
@@ -3143,7 +3328,7 @@ function CountdownTimer(){
       <Rivet style={{bottom:-2,left:-2}}/><Rivet style={{bottom:-2,right:-2}}/>
       <div style={{fontSize:32,marginBottom:6}}>⚓</div>
       <div style={{fontFamily:"'Cinzel',serif",fontSize:18,color:T.amber,fontWeight:700,letterSpacing:".06em"}}>All hands on deck!</div>
-      <div style={{fontSize:13,color:T.muted,marginTop:4}}>Cottage Con has begun — report to Yellow Cottage!</div>
+      <div style={{fontSize:13,color:T.muted,marginTop:4}}>Cottage Con has begun — report to {tripPlace(trip)}!</div>
     </div>
   );
 
@@ -3167,7 +3352,7 @@ function CountdownTimer(){
       <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:16}}>
         <div style={{height:2,width:20,background:`linear-gradient(90deg,${T.amber},transparent)`}}/>
         <span style={{fontFamily:"'Cinzel',serif",fontSize:13,color:T.amber,fontWeight:700,letterSpacing:".08em",textTransform:"uppercase"}}>
-          ⏱ Departure Countdown — Thu Nov 26 · 3:00 PM
+          ⏱ Departure Countdown — {departureLabel(trip)}
         </span>
         <div style={{height:2,flex:1,background:`linear-gradient(90deg,${T.amber},transparent)`,maxWidth:60}}/>
       </div>
@@ -3201,7 +3386,7 @@ function CountdownTimer(){
 
       {/* Progress bar */}
       {(()=>{
-        const total = DEPARTURE_TIME - new Date("2026-01-01").getTime();
+        const total = departure - new Date(tripYear(trip), 0, 1).getTime(); // from New Year to departure
         const elapsed = total - time.diff;
         const pct = Math.min(100, Math.max(0, (elapsed/total)*100));
         return (
@@ -3293,7 +3478,7 @@ export function Dashboard({ctx}){
   return <div className="cc-fade">
     <SectionTitle sub="Live telemetry — all gauges update in real time">The Bridge</SectionTitle>
 
-    <CountdownTimer/>
+    <CountdownTimer trip={ctx.trip}/>
 
     {/* ── Clickable stat cards ── */}
     <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(120px,1fr))",gap:12,marginBottom:24}}>
@@ -3803,7 +3988,7 @@ export function GameChest({ctx}){
     </Card>}
 
     {/* AI Game Recommender */}
-    {showAI&&<GameRecommender games={realGames} users={users} profile={profile} food={food}/>}
+    {showAI&&<GameRecommender games={realGames} users={users} profile={profile} food={food} trip={ctx.trip}/>}
 
     {/* Search + Sort + Filter bar */}
     <Card style={{marginBottom:18,padding:"12px 14px",background:T.bgMid}}>
@@ -4296,6 +4481,7 @@ export function Provisions({ctx}){
           doDelMenuItem={doDelMenuItem}
           isAdmin={isAdmin}
           showToast={showToast}
+          trip={ctx.trip}
         />
       )}
     </div>
@@ -4306,8 +4492,10 @@ export function Provisions({ctx}){
 // ── Voyage Menu ───────────────────────────────────────────────────────────────
 const MENU_MEALS = ["Breakfast","Lunch","Dinner"];
 
-function VoyageMenu({voyageMenu,users,authUser,doSaveMenuItem,doDelMenuItem,isAdmin,showToast}){
-  const [activeDay,setActiveDay]=useState("Nov 26");
+function VoyageMenu({voyageMenu,users,authUser,doSaveMenuItem,doDelMenuItem,isAdmin,showToast,trip}){
+  const days=tripDays(trip);
+  const [chosenDay,setActiveDay]=useState(null);
+  const activeDay=days.some(d=>d.short===chosenDay)?chosenDay:days[0].short;
   const [showAddFor,setShowAddFor]=useState(null); // "Nov 26|Breakfast"
   const [newDish,setNewDish]=useState(""); const [newNotes,setNewNotes]=useState("");
   const [editItem,setEditItem]=useState(null); // admin editing a dish: {id,dish,notes}
@@ -4334,7 +4522,7 @@ function VoyageMenu({voyageMenu,users,authUser,doSaveMenuItem,doDelMenuItem,isAd
 
     {/* Day tabs */}
     <div style={{display:"flex",gap:6,marginBottom:16,flexWrap:"wrap"}}>
-      {COTTAGE_DAYS.map(d=>(
+      {days.map(d=>(
         <button key={d.short} onClick={()=>{setActiveDay(d.short);setShowAddFor(null);}}
           style={{fontFamily:"'Cinzel',serif",fontSize:11,fontWeight:700,padding:"5px 12px",borderRadius:4,border:`1px solid ${activeDay===d.short?T.steam:T.border}`,cursor:"pointer",background:activeDay===d.short?T.steamSoft:"transparent",color:activeDay===d.short?T.steam:T.muted,transition:"all .15s"}}>
           {d.icon} {d.short}
@@ -4653,24 +4841,22 @@ export function CaptainsLog({ctx}){
 
 
 // ── Itinerary ─────────────────────────────────────────────────────────────────
-export const COTTAGE_DAYS = [
-  { date:"Thursday, Nov 26",  short:"Nov 26", label:"Arrival Day",    icon:"⚓" },
-  { date:"Friday, Nov 27",    short:"Nov 27", label:"Full Day",       icon:"⚙️" },
-  { date:"Saturday, Nov 28",  short:"Nov 28", label:"Full Day",       icon:"🎲" },
-  { date:"Sunday, Nov 29",    short:"Nov 29", label:"Departure Day",  icon:"🚀" },
-];
+export const COTTAGE_DAYS = tripDays(DEFAULT_TRIP); // the days of the default trip; screens use tripDays(ctx.trip)
 
 // Default activity chips per base day (fallback when Engine Room hasn't set any yet)
-export const DEFAULT_ACTIVITIES = {
-  "Nov 26": ["🚂 Arrivals — Thursday","🎲 Evening games","🍺 Welcome drinks"],
-  "Nov 27": ["☀️ Full day","🎲 All-day gaming","🍽️ Group dinner"],
-  "Nov 28": ["☀️ Full day","🏆 Tournament day","🎉 Game night"],
-  "Nov 29": ["🧹 Pack & clean by 11 AM","👋 Departures — Sunday"],
-};
+export function defaultActivities(days){
+  const weekday = d => d.date.split(",")[0], last = days.length-1;
+  return Object.fromEntries(days.map((d,i)=>[d.short,
+    i===0    ? [`🚂 Arrivals — ${weekday(d)}`,"🎲 Evening games","🍺 Welcome drinks"] :
+    i===last ? ["🧹 Pack & clean by 11 AM",`👋 Departures — ${weekday(d)}`] :
+    i%2      ? ["☀️ Full day","🎲 All-day gaming","🍽️ Group dinner"]
+             : ["☀️ Full day","🏆 Tournament day","🎉 Game night"]]));
+}
+export const DEFAULT_ACTIVITIES = defaultActivities(COTTAGE_DAYS);
 
 // A saved itinerary doc overrides a base day when its short label OR its stable id matches.
 // (The id stays fixed when the Engine Room renames the short label, so match on both.)
-const isBaseDayDoc = d => COTTAGE_DAYS.some(b => b.short === d.short || b.short.replace(/\s+/g,'_') === d.id);
+const isBaseDayDoc = (d, days) => days.some(b => b.short === d.short || b.short.replace(/\s+/g,'_') === d.id);
 
 // The cottage address shown on the Itinerary (and given to the chat assistant) is one field in the Engine Room, saved with the
 // check-in details in settings/itinMeta. This is the fallback until someone sets it.
@@ -4680,9 +4866,10 @@ export const mapsSearchUrl = (address) => `https://www.google.com/maps/search/?a
 export const mapsEmbedUrl  = (address) => `https://maps.google.com/maps?q=${encodeURIComponent(address)}&output=embed&z=13`;
 
 // The four base days with any Engine Room overrides merged on, then the extra days added there (sorted by date).
-export function mergeItineraryDays(itinerary){
+export function mergeItineraryDays(itinerary, days=COTTAGE_DAYS){
   const saved = Object.values(itinerary || {});
-  const liveDays = COTTAGE_DAYS.map(base => {
+  const activities = defaultActivities(days);
+  const liveDays = days.map(base => {
     // Match by short label OR by the id we'd have generated (short with spaces→underscores)
     const stableId = base.short.replace(/\s+/g, '_');
     const override = saved.find(x => x.short === base.short || x.id === stableId);
@@ -4690,31 +4877,32 @@ export function mergeItineraryDays(itinerary){
       return {
         ...base,
         ...override,
-        activities: override.activities?.length ? override.activities : DEFAULT_ACTIVITIES[base.short] || [],
+        activities: override.activities?.length ? override.activities : activities[base.short] || [],
       };
     }
-    return { ...base, activities: DEFAULT_ACTIVITIES[base.short] || [] };
+    return { ...base, activities: activities[base.short] || [] };
   });
   const extraDays = saved
-    .filter(d => !isBaseDayDoc(d))
+    .filter(d => !isBaseDayDoc(d, days))
     .sort((a,b) => (a.date||"").localeCompare(b.date||""));
   return [...liveDays, ...extraDays];
 }
 
 export function Itinerary({ctx}){
   const {itinerary, itinMeta} = ctx;
-  const allDays = mergeItineraryDays(itinerary);
+  const trip = normalizeTrip(ctx.trip), days = tripDays(trip);
+  const allDays = mergeItineraryDays(itinerary, days);
   const address = cottageAddress(itinMeta);
 
   return <div className="cc-fade">
-    <SectionTitle sub="Yellow Cottage · Nov 26–29, 2026">Voyage Itinerary</SectionTitle>
+    <SectionTitle sub={`${tripPlace(trip)} · ${tripRange(trip)}, ${tripYear(trip)}`}>Voyage Itinerary</SectionTitle>
 
     {/* Location card */}
     <Card style={{background:T.bgMid,border:`1px solid ${T.border2}`,marginBottom:20}}>
       <div style={{display:"flex",alignItems:"flex-start",gap:16,flexWrap:"wrap"}}>
         <div style={{fontSize:48,lineHeight:1}}>🏡</div>
         <div style={{flex:1,minWidth:200}}>
-          <h3 style={{fontFamily:"'Cinzel',serif",fontSize:16,color:T.amber,marginBottom:6,letterSpacing:".04em"}}>The Yellow Cottage</h3>
+          <h3 style={{fontFamily:"'Cinzel',serif",fontSize:16,color:T.amber,marginBottom:6,letterSpacing:".04em"}}>{trip.place}</h3>
           <p style={{fontSize:13,color:T.text,marginBottom:4}}>{address}</p>
           <a href={mapsSearchUrl(address)}
             target="_blank" rel="noreferrer"
@@ -4724,8 +4912,8 @@ export function Itinerary({ctx}){
         </div>
         <div style={{background:T.surface2,border:`1px solid ${T.border}`,borderRadius:8,padding:"12px 18px",textAlign:"center",minWidth:140}}>
           <div style={{fontSize:11,color:T.muted,textTransform:"uppercase",letterSpacing:".06em",marginBottom:4}}>Voyage Dates</div>
-          <div style={{fontFamily:"'Cinzel',serif",fontSize:14,color:T.amber,fontWeight:700}}>Nov 26–29</div>
-          <div style={{fontSize:11,color:T.hint,marginTop:2}}>4 days · 3 nights</div>
+          <div style={{fontFamily:"'Cinzel',serif",fontSize:14,color:T.amber,fontWeight:700}}>{tripRange(trip)}</div>
+          <div style={{fontSize:11,color:T.hint,marginTop:2}}>{trip.dayCount} day{trip.dayCount!==1?"s":""} · {trip.dayCount-1} night{trip.dayCount!==2?"s":""}</div>
         </div>
       </div>
     </Card>
@@ -4763,7 +4951,7 @@ export function Itinerary({ctx}){
             <div style={{fontFamily:"'Cinzel',serif",fontSize:13,color:T.amber,fontWeight:700,marginBottom:2}}>{day.date}</div>
             <div style={{display:"flex",alignItems:"center",gap:6,marginBottom:6,flexWrap:"wrap"}}>
               <span style={{fontSize:12,color:T.muted}}>{day.label}</span>
-              {!COTTAGE_DAYS.find(b=>b.short===day.short)&&
+              {!days.find(b=>b.short===day.short)&&
                 <span style={{fontSize:10,color:T.copper,border:`1px solid ${T.copper}44`,padding:"1px 6px",borderRadius:3,fontFamily:"'Cinzel',serif"}}>CUSTOM</span>}
             </div>
             {day.notes&&<p style={{fontSize:12,color:T.muted,marginBottom:6,fontStyle:"italic"}}>{day.notes}</p>}
@@ -4801,10 +4989,11 @@ export function Itinerary({ctx}){
 
 export function DeckHands({ctx}){
   const {deckHands,users,authUser,profile,doClaimSlot,doUnclaimSlot,doInitDeckHands,viewSection}=ctx; // users already destructured
-  const loaded = ctx.deckHandsLoaded !== false; // (a ctx that doesn't say is taken to be loaded)
+  const loaded = ctx.deckHandsLoaded !== false && ctx.tripLoaded !== false; // (a ctx that doesn't say is taken to be loaded)
+  const days = tripDays(ctx.trip);
   const [initialised,setInitialised]=useState(false);
   const [initing,setIniting]=useState(false);
-  const [activeDay,setActiveDay]=useState("Nov 26");
+  const [activeDay,setActiveDay]=useState(null);
 
   // Set up the default slots only when the server has said there are none. Before its first reply the list is just the empty
   // starting value, and "setting up" then would overwrite everyone's sign-ups.
@@ -4832,8 +5021,8 @@ export function DeckHands({ctx}){
   const mySlots = Object.values(deckHands).filter(s=>s.claimedBy===authUser?.uid);
 
   // Only days that have duties are offered; if the chosen day has none (or loses them), show the first day that does
-  const daysWithSlots = COTTAGE_DAYS.filter(d=>Object.values(deckHands).some(s=>s.day===d.short));
-  const shownDay = daysWithSlots.some(d=>d.short===activeDay) ? activeDay : (daysWithSlots[0]?.short ?? activeDay);
+  const daysWithSlots = days.filter(d=>Object.values(deckHands).some(s=>s.day===d.short));
+  const shownDay = daysWithSlots.some(d=>d.short===activeDay) ? activeDay : (daysWithSlots[0]?.short ?? days[0].short);
 
   if(!loaded) return <div className="cc-fade"><SectionTitle>Deck Hands</SectionTitle><Spinner label="Loading the roster…"/></div>;
   if(initing) return <div className="cc-fade"><SectionTitle>Deck Hands</SectionTitle><Spinner label="Preparing the roster…"/></div>;
@@ -5359,7 +5548,7 @@ export function EngineRoom({ctx}){
     <div className="cc-fade">
       <SectionTitle sub="Manage itinerary days and deck hand duties">Engine Room</SectionTitle>
       <div style={{display:"flex",gap:8,marginBottom:22,flexWrap:"wrap"}}>
-        {[["itinerary","🗓 Itinerary Days"],["deckslots","⚙️ Deck Hand Slots"],["deposits","💰 Deposits"],["ranks","⚓ Crew Ranks"],["notify","📨 Notify"],["costs","🧮 Cost Calculator"],["bgg","📚 BGG Index"],["narrative","🎭 Narrative Roles"],["claims",`📸 Mission Claims${waitingClaims?` (${waitingClaims})`:""}`],["victory","🏆 Team Victory"],["tour","👋 Welcome Tour"]].map(([id,label])=>(
+        {[["itinerary","🗓 Itinerary Days"],["deckslots","⚙️ Deck Hand Slots"],["deposits","💰 Deposits"],["ranks","⚓ Crew Ranks"],["notify","📨 Notify"],["costs","🧮 Cost Calculator"],["bgg","📚 BGG Index"],["narrative","🎭 Narrative Roles"],["claims",`📸 Mission Claims${waitingClaims?` (${waitingClaims})`:""}`],["victory","🏆 Team Victory"],["tour","👋 Welcome Tour"],["trips","🧭 Trips"]].map(([id,label])=>(
           <button key={id} onClick={()=>setTab(id)} style={{fontFamily:"'Cinzel',serif",fontSize:12,fontWeight:700,padding:"7px 16px",borderRadius:5,cursor:"pointer",border:`2px solid ${tab===id?T.amber:T.border}`,background:tab===id?T.amberSoft:"transparent",color:tab===id?T.amber:T.muted,transition:"all .15s"}}>{label}</button>
         ))}
       </div>
@@ -5374,6 +5563,7 @@ export function EngineRoom({ctx}){
       {tab==="claims"&&<ClaimsReview ctx={ctx}/>}
       {tab==="victory"&&<TeamVictoryManager ctx={ctx}/>}
       {tab==="tour"&&<WelcomeTourManager ctx={ctx}/>}
+      {tab==="trips"&&<TripManager ctx={ctx}/>}
     </div>
   );
 }
@@ -5663,6 +5853,179 @@ export function TeamVictoryManager({ctx}){
   </div>;
 }
 
+// ── Trips (Engine Room): start a new one, look back at old ones ───────────────
+const dateInput = {width:"100%",fontFamily:"inherit",fontSize:14,padding:"8px 10px",borderRadius:6,border:`2px solid ${T.border2}`,background:T.surface2,color:T.text,outline:"none",boxSizing:"border-box",colorScheme:"dark"};
+
+export function TripManager({ctx}){
+  const {users,isAdmin,itinMeta,doStartNewTrip,tripLoaded}=ctx;
+  const trip=normalizeTrip(ctx.trip);
+  const crew=Object.values(users||{}).sort((a,b)=>(a.name||"").localeCompare(b.name||""));
+  const blank=()=>({name:"",place:trip.place,address:cottageAddress(itinMeta),startDate:"",dayCount:String(trip.dayCount),departureTime:trip.departureTime});
+  const [form,setForm]=useState(blank);
+  const [absent,setAbsent]=useState([]); // everyone is ticked as having attended until unticked
+  const [step,setStep]=useState(0);      // 0 form, 1 "are you sure", 2 type ARCHIVE
+  const [typed,setTyped]=useState("");
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState(null);
+  const [past,setPast]=useState(null);   // null while loading, false when it could not be read
+  const [open,setOpen]=useState(null);   // {id, data} of the trip being looked at
+  const set=(k,v)=>{ setForm(f=>({...f,[k]:v})); setStep(0); };
+
+  const loadPast=()=>fetchTripArchives().then(setPast,e=>{ console.error("[trip] list failed:",e); setPast(false); });
+  useEffect(()=>{ if(isAdmin) loadPast(); },[isAdmin,trip.id]);
+
+  if(!isAdmin) return <p style={{fontSize:13,color:T.muted}}>Only an admin can manage trips. Tick Admin next to your name in Crew Ranks first.</p>;
+
+  const dayCount=Number(form.dayCount);
+  const start=parseTripDate(form.startDate);
+  const valid=!!start&&Number.isInteger(dayCount)&&dayCount>=1&&dayCount<=MAX_TRIP_DAYS&&!!form.place.trim();
+  const next={
+    name:form.name.trim()||(start?`Cottage Con ${start.getFullYear()}`:"Cottage Con"),
+    place:form.place.trim(), startDate:form.startDate, dayCount, departureTime:form.departureTime||trip.departureTime,
+  };
+  const attendees=crew.filter(u=>!absent.includes(u.id));
+  const unfinished=Array.isArray(past)&&past.some(p=>p.id===trip.id&&p.status==="archived");
+  const reset=()=>{ setStep(0); setTyped(""); };
+
+  const go=async()=>{
+    setBusy(true); setError(null);
+    const result=await doStartNewTrip({next:{id:`trip-${form.startDate}-${Date.now().toString(36)}`,...next},address:form.address,attendeeIds:attendees.map(u=>u.id)});
+    setBusy(false); reset();
+    if(result.ok){ setForm({...blank(),place:next.place,address:form.address}); setAbsent([]); }
+    else setError(result.phase==="clear"
+      ?"The archive was saved, but clearing the old trip stopped part way. Check your connection and run it again to finish."
+      :"The archive could not be saved, so nothing was removed. Check your connection (and that the database rules allow the trip archive), then try again.");
+    loadPast();
+  };
+  const view=async p=>{
+    if(open?.id===p.id){ setOpen(null); return; }
+    setOpen({id:p.id,data:null});
+    try{ const data=await fetchTripArchive(p.id); setOpen(o=>o?.id===p.id?{id:p.id,data}:o); }
+    catch(e){ console.error("[trip] read failed:",e); setOpen(o=>o?.id===p.id?{id:p.id,data:false}:o); }
+  };
+
+  const label={fontSize:11,fontWeight:600,color:T.muted,textTransform:"uppercase",letterSpacing:".06em",display:"block",marginBottom:5};
+  return <div>
+    <h3 style={{fontFamily:"'Cinzel',serif",fontSize:14,color:T.amber,margin:"0 0 6px"}}>🧭 Trips</h3>
+    <p style={{fontSize:13,color:T.text,margin:"0 0 16px"}}>
+      Current trip: <strong>{trip.name}</strong> · {trip.place} · {tripRange(trip)}, {tripYear(trip)}
+    </p>
+
+    <Card style={{background:T.bgMid,marginBottom:20}}>
+      <h4 style={{fontFamily:"'Cinzel',serif",fontSize:12,color:T.amber,marginBottom:12}}>Start a new trip</h4>
+      {unfinished&&<div role="status" style={{fontSize:12,color:T.amber,marginBottom:12,lineHeight:1.5}}>
+        The last attempt to start a new trip did not finish. This trip is already archived; fill in the new trip and run it again to finish.
+      </div>}
+      <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:12,marginBottom:14}}>
+        <Inp label="Trip name" aria-label="Trip name" placeholder={next.name} value={form.name} onChange={e=>set("name",e.target.value)}/>
+        <Inp label="Cottage name" aria-label="Cottage name" value={form.place} onChange={e=>set("place",e.target.value)}/>
+        <div style={{gridColumn:"1/-1"}}><Inp label="Cottage address" aria-label="Cottage address" value={form.address} onChange={e=>set("address",e.target.value)}/></div>
+        <label><span style={label}>First day</span><input type="date" aria-label="First day" value={form.startDate} onChange={e=>set("startDate",e.target.value)} style={dateInput}/></label>
+        <label><span style={label}>Number of days</span><input type="number" aria-label="Number of days" min={1} max={MAX_TRIP_DAYS} value={form.dayCount} onChange={e=>set("dayCount",e.target.value)} style={dateInput}/></label>
+        <label><span style={label}>Departure time</span><input type="time" aria-label="Departure time" value={form.departureTime} onChange={e=>set("departureTime",e.target.value)} style={dateInput}/></label>
+      </div>
+      {valid&&<p style={{fontSize:12,color:T.hint,margin:"0 0 14px"}}>New dates: {tripRange(next)}, {tripYear(next)}</p>}
+
+      <fieldset style={{border:`1px solid ${T.border}`,borderRadius:6,padding:"10px 12px",margin:"0 0 14px"}}>
+        <legend style={{...label,marginBottom:0,padding:"0 4px"}}>Who attended {trip.name}? ({attendees.length} of {crew.length})</legend>
+        <div style={{display:"flex",flexWrap:"wrap",gap:"6px 16px"}}>
+          {crew.map(u=><label key={u.id} style={{display:"inline-flex",alignItems:"center",gap:6,fontSize:13,color:T.text,cursor:"pointer"}}>
+            <input type="checkbox" checked={!absent.includes(u.id)} aria-label={`Attended: ${u.name||"crew member"}`}
+              onChange={e=>setAbsent(a=>e.target.checked?a.filter(x=>x!==u.id):[...a,u.id])} style={{accentColor:T.amber}}/>
+            {u.name||"Crew member"}
+          </label>)}
+        </div>
+      </fieldset>
+
+      <div style={{fontSize:12,color:T.muted,lineHeight:1.6,marginBottom:14}}>
+        <div><strong style={{color:T.text}}>Archived:</strong> crew record, games, food and gear, voyage menu, duties, itinerary, receipts, costs and the secret-role game.</div>
+        <div><strong style={{color:T.text}}>Kept:</strong> crew accounts, ranks and admins, the duty task list, cottage and check-in details.</div>
+        <div><strong style={{color:T.text}}>Starts empty:</strong> everything else, including sign-ups, votes, deposits and roles.</div>
+      </div>
+
+      {step===0&&<Btn variant="danger" disabled={!valid||tripLoaded===false||busy} onClick={()=>{ setError(null); setStep(1); }}>
+        <i className="ti ti-archive"/> Archive and start new trip
+      </Btn>}
+      {step>0&&<div role="alertdialog" aria-label="Confirm new trip" style={{border:`1.5px solid ${T.danger}55`,background:T.dangerBg,borderRadius:6,padding:"12px 14px"}}>
+        {step===1?<>
+          <div style={{fontSize:12,color:T.text,marginBottom:10,lineHeight:1.5}}>
+            Archive <strong>{trip.name}</strong> and start <strong>{next.name}</strong> ({tripRange(next)}, {tripYear(next)})? This clears the
+            current trip for the whole crew.
+          </div>
+          <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+            <Btn size="sm" variant="danger" onClick={()=>setStep(2)}>Yes, continue</Btn>
+            <Btn size="sm" variant="ghost" onClick={reset}>Cancel</Btn>
+          </div>
+        </>:<>
+          <div style={{fontSize:12,color:T.text,marginBottom:10,lineHeight:1.5}}>
+            Final check: this can't be undone from the app. Type <strong>ARCHIVE</strong> to go ahead, and keep this page open until it finishes.
+          </div>
+          <Inp aria-label="Type ARCHIVE to confirm" value={typed} autoFocus autoComplete="off" placeholder="ARCHIVE"
+            onChange={e=>setTyped(e.target.value)} containerStyle={{marginBottom:10,maxWidth:260}}/>
+          <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+            <Btn size="sm" variant="danger" disabled={busy||typed.trim().toUpperCase()!=="ARCHIVE"} onClick={go}>{busy?"Archiving…":"Archive and start"}</Btn>
+            <Btn size="sm" variant="ghost" disabled={busy} onClick={reset}>Cancel</Btn>
+          </div>
+        </>}
+      </div>}
+      {error&&<div role="alert" style={{marginTop:12,fontSize:12,color:T.danger,lineHeight:1.5}}>⚠️ {error}</div>}
+    </Card>
+
+    <h4 style={{fontFamily:"'Cinzel',serif",fontSize:12,color:T.amber,marginBottom:10}}>Past trips</h4>
+    {past===null&&<p style={{fontSize:12,color:T.hint}}>Loading…</p>}
+    {past===false&&<p style={{fontSize:12,color:T.danger}}>The archive could not be read. Check your connection and the database rules.</p>}
+    {past&&past.filter(p=>p.status==="complete"||p.id!==trip.id).length===0&&<p style={{fontSize:12,color:T.hint,fontStyle:"italic"}}>No past trips yet.</p>}
+    {past&&past.filter(p=>p.status==="complete"||p.id!==trip.id).map(p=><Card key={p.id} style={{background:T.bgMid,marginBottom:10,cursor:"default"}}>
+      <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,flexWrap:"wrap"}}>
+        <div>
+          <div style={{fontFamily:"'Cinzel',serif",fontSize:13,color:T.text,fontWeight:700}}>{p.name}</div>
+          <div style={{fontSize:11,color:T.hint}}>{p.place} · {tripRange(p)}, {tripYear(p)} · {p.attendees?.length||0} attended</div>
+        </div>
+        <Btn size="sm" variant="ghost" ariaLabel={`${open?.id===p.id?"Close":"View"} ${p.name}`} onClick={()=>view(p)}>{open?.id===p.id?"Close":"View"}</Btn>
+      </div>
+      {open?.id===p.id&&<TripArchiveView trip={p} data={open.data}/>}
+    </Card>)}
+  </div>;
+}
+
+// Read-only look at one archived trip
+function TripArchiveView({trip,data}){
+  if(data===null) return <p style={{fontSize:12,color:T.hint,marginTop:10}}>Opening the archive…</p>;
+  if(data===false) return <p style={{fontSize:12,color:T.danger,marginTop:10}}>This trip could not be read.</p>;
+  const people=Object.fromEntries(data.users.map(u=>[u.id,u]));
+  const nameOf=id=>people[id]?.name||trip.attendees?.find(a=>a.id===id)?.name||"Crew member";
+  const section=(title,rows)=><div style={{marginTop:14}}>
+    <h5 style={{fontFamily:"'Cinzel',serif",fontSize:11,color:T.amber,margin:"0 0 6px"}}>{title} ({rows.length})</h5>
+    {rows.length?<ul style={{margin:0,paddingLeft:18,fontSize:12,color:T.muted,lineHeight:1.7}}>{rows.map((r,i)=><li key={i}>{r}</li>)}</ul>
+      :<div style={{fontSize:12,color:T.hint,fontStyle:"italic"}}>Nothing recorded.</div>}
+  </div>;
+  const owner=x=>x.ownerName||(x.ownerId?nameOf(x.ownerId):"");
+  const by=x=>owner(x)?` — ${owner(x)}`:"";
+  const itinerary=mergeItineraryDays(Object.fromEntries(data.itinerary.map(d=>[d.id,d])),tripDays(trip));
+  const order=tripDays(trip).map(d=>d.short);
+  const duties=[...data.deckHands].sort((a,b)=>order.indexOf(a.day)-order.indexOf(b.day)||String(a.type).localeCompare(b.type)||String(a.task).localeCompare(b.task));
+  const settings=Object.fromEntries(data.settings.map(x=>[x.id,x]));
+  return <div>
+    {section("Attended",(trip.attendees||[]).map(a=>{
+      const u=people[a.id]||{};
+      return [a.name, u.crewRank, u.deposit?"deposit paid":null, NARRATIVE_ROLES[u.narrativeRole]?.title,
+        u.gamesPlayed?.length?`played ${u.gamesPlayed.join(", ")}`:null].filter(Boolean).join(" · ");
+    }))}
+    {section("Location",[trip.place, trip.address, settings.itinMeta?.checkInDay&&`Check in ${settings.itinMeta.checkIn} on ${settings.itinMeta.checkInDay}`,
+      settings.itinMeta?.checkOutDay&&`Check out ${settings.itinMeta.checkOut} on ${settings.itinMeta.checkOutDay}`].filter(Boolean))}
+    {section("Itinerary",itinerary.map(d=>[d.date,d.label,(d.activities||[]).join(", "),d.notes].filter(Boolean).join(" · ")))}
+    {section("Games",data.games.map(g=>`${g.name}${g.isRequest?" (requested)":""}${by(g)}${g.likes?.length?` · ${g.likes.length} votes`:""}`))}
+    {section("Food",data.food.map(f=>`${f.name}${by(f)}`))}
+    {section("Gear",data.supplies.map(f=>`${f.name}${by(f)}`))}
+    {section("Voyage menu",data.voyageMenu.map(m=>`${m.day} ${m.meal}: ${m.dish}`))}
+    {section("Deck duties",duties.map(d=>`${d.day} · ${d.type==="prep"?"Prep":"Cleanup"} · ${d.task} — ${d.claimedByName||"unclaimed"}`))}
+    {section("Receipts",data.receipts.map(r=><span key={r.id}>{r.desc||"Receipt"}{r.amount?` · ${r.amount}`:""}{by(r)}
+      {r.image&&<> · <details style={{display:"inline"}}><summary style={{display:"inline",cursor:"pointer",color:T.amber}}>photo</summary>
+        <img src={r.image} alt={`Receipt: ${r.desc||""}`} style={{display:"block",maxWidth:"100%",maxHeight:360,marginTop:6,borderRadius:6}}/></details></>}</span>))}
+    {section("Mission claims",data.missionClaims.map(c=>`${nameOf(c.claimantId)} · ${c.status}`))}
+  </div>;
+}
+
 // ── Welcome Tour reset (Engine Room) ─────────────────────────────────────────
 export function WelcomeTourManager({ctx}){
   const {users,doResetOnboarding}=ctx;
@@ -5799,15 +6162,16 @@ export function NarrativeManager({ctx}){
 // ── Role guess board (private notes inside the dossier) ──────────────────────
 // Kept in localStorage, not Firestore: every signed-in user can read every Firestore user doc, so a guess saved there
 // would not be private. The trade-off is that guesses stay on the device they were made on.
-const guessKey = uid => `cc-role-guesses:${uid}`;
-function loadGuesses(uid){
+// (one set per trip; the first trip keeps the original key)
+const guessKey = (uid,tripId) => !tripId||tripId===DEFAULT_TRIP.id ? `cc-role-guesses:${uid}` : `cc-role-guesses:${uid}:${tripId}`;
+function loadGuesses(uid,tripId){
   try{
-    const v=JSON.parse(localStorage.getItem(guessKey(uid))||"{}");
+    const v=JSON.parse(localStorage.getItem(guessKey(uid,tripId))||"{}");
     return v&&typeof v==="object"&&!Array.isArray(v)?v:{};
   }catch{ return {}; }
 }
-function saveGuesses(uid,g){
-  try{ localStorage.setItem(guessKey(uid),JSON.stringify(g)); }catch{ /* storage blocked or full: notes just won't persist */ }
+function saveGuesses(uid,g,tripId){
+  try{ localStorage.setItem(guessKey(uid,tripId),JSON.stringify(g)); }catch{ /* storage blocked or full: notes just won't persist */ }
 }
 
 // Guess value for a crew member who was never given a role, so the board can't reveal who is playing.
@@ -5898,8 +6262,8 @@ export function SuspectLeaderboard({scores,users,uid}){
   </div>;
 }
 
-export function RoleGuessBoard({uid,users,allScores,onRecordCheck}){
-  const [guesses,setGuesses]=useState(()=>loadGuesses(uid));
+export function RoleGuessBoard({uid,users,allScores,onRecordCheck,tripId}){
+  const [guesses,setGuesses]=useState(()=>loadGuesses(uid,tripId));
   const myScore=allScores?.[uid];
   const crew=Object.entries(users||{}).filter(([id])=>id!==uid).map(([id,u])=>({...u,id}))
     .sort((a,b)=>(a.name||"").localeCompare(b.name||""));
@@ -5916,7 +6280,7 @@ export function RoleGuessBoard({uid,users,allScores,onRecordCheck}){
   const setGuess=(id,roleKey)=>{
     const next={...guesses};
     if(roleKey) next[id]=roleKey; else delete next[id];
-    saveGuesses(uid,next);
+    saveGuesses(uid,next,tripId);
     setGuesses(next);
   };
   const runCheck=()=>{
@@ -6231,7 +6595,7 @@ export function NarrativeDossier({ctx}){
         </Card>
 
         {/* Private guesses about the rest of the crew */}
-        {authUser&&<RoleGuessBoard uid={authUser.uid} users={users} allScores={suspectScores} onRecordCheck={doRecordSuspectCheck}/>}
+        {authUser&&<RoleGuessBoard uid={authUser.uid} users={users} allScores={suspectScores} onRecordCheck={doRecordSuspectCheck} tripId={ctx.trip?.id}/>}
 
         {/* Reseal button */}
         <div style={{textAlign:"center",marginTop:18}}>
@@ -6256,11 +6620,12 @@ export function ItineraryEditor({ctx}){
   const [showAddDay, setShowAddDay] = useState(false);
   const [form,       setForm]       = useState({date:"",short:"",label:"",icon:"⚓",notes:"",activities:""});
   const [editForm,   setEditForm]   = useState({});
+  const days = tripDays(ctx.trip), activities = defaultActivities(days);
   const [meta,       setMeta]       = useState({
     checkIn:    itinMeta.checkIn    || "3 PM",
-    checkInDay: itinMeta.checkInDay || "Thursday Nov 26",
+    checkInDay: itinMeta.checkInDay || checkDayLabel(days[0]),
     checkOut:   itinMeta.checkOut   || "11 AM",
-    checkOutDay:itinMeta.checkOutDay|| "Sunday Nov 29",
+    checkOutDay:itinMeta.checkOutDay|| checkDayLabel(days[days.length-1]),
     parkingNote:itinMeta.parkingNote|| "Parking available on site for all crew vehicles",
     address:    itinMeta.address    || DEFAULT_COTTAGE_ADDRESS,
   });
@@ -6275,15 +6640,15 @@ export function ItineraryEditor({ctx}){
 
   // Derived from Firestore itinerary data
   const itinValues = Object.values(itinerary || {});
-  const baseDays = COTTAGE_DAYS.map(d => {
+  const baseDays = days.map(d => {
     const stableId = d.short.replace(/\s+/g, '_');
     const saved    = itinValues.find(x => x.short === d.short || x.id === stableId);
     return saved
-      ? {...d, ...saved, id: saved.id || stableId, activities: saved.activities?.length ? saved.activities : DEFAULT_ACTIVITIES[d.short] || []}
-      : {...d, activities: DEFAULT_ACTIVITIES[d.short] || [], id: stableId};
+      ? {...d, ...saved, id: saved.id || stableId, activities: saved.activities?.length ? saved.activities : activities[d.short] || []}
+      : {...d, activities: activities[d.short] || [], id: stableId};
   });
   const extraDays = itinValues
-    .filter(d => !isBaseDayDoc(d))
+    .filter(d => !isBaseDayDoc(d, days))
     .sort((a,b) => (a.date||"").localeCompare(b.date||""));
   const allDays = [...baseDays, ...extraDays];
   const ICONS=["⚓","⚙️","🎲","🚀","🏠","🍺","🌅","🌙","🎉","🗺"];
@@ -6308,7 +6673,7 @@ export function ItineraryEditor({ctx}){
         <div>
           <span style={{fontSize:11,fontWeight:600,color:T.muted,textTransform:"uppercase",letterSpacing:".06em",display:"block",marginBottom:5}}>Check-in day</span>
           <input value={meta.checkInDay} onChange={e=>{setMeta(m=>({...m,checkInDay:e.target.value}));setMetaDirty(true);}}
-            placeholder="e.g. Thursday Nov 26"
+            placeholder={`e.g. ${checkDayLabel(days[0])}`}
             style={{width:"100%",fontFamily:"inherit",fontSize:13,padding:"8px 10px",borderRadius:6,
               border:`2px solid ${T.border2}`,background:T.surface2,color:T.text,outline:"none",boxSizing:"border-box"}}/>
         </div>
@@ -6322,7 +6687,7 @@ export function ItineraryEditor({ctx}){
         <div>
           <span style={{fontSize:11,fontWeight:600,color:T.muted,textTransform:"uppercase",letterSpacing:".06em",display:"block",marginBottom:5}}>Check-out day</span>
           <input value={meta.checkOutDay} onChange={e=>{setMeta(m=>({...m,checkOutDay:e.target.value}));setMetaDirty(true);}}
-            placeholder="e.g. Sunday Nov 29"
+            placeholder={`e.g. ${checkDayLabel(days[days.length-1])}`}
             style={{width:"100%",fontFamily:"inherit",fontSize:13,padding:"8px 10px",borderRadius:6,
               border:`2px solid ${T.border2}`,background:T.surface2,color:T.text,outline:"none",boxSizing:"border-box"}}/>
         </div>
@@ -6354,7 +6719,7 @@ export function ItineraryEditor({ctx}){
       <div style={{display:"flex",gap:8,marginTop:12}}><Btn variant="ghost" size="sm" onClick={()=>setShowAddDay(false)}>Cancel</Btn><Btn size="sm" onClick={addDay} disabled={!form.date.trim()||!form.short.trim()}>Add Day</Btn></div>
     </Card>}
     <div style={{display:"flex",flexDirection:"column",gap:12}}>
-      {allDays.map(day=>{const dayId=day.id||day.short.replace(" ","_");const isEditing=editingId===dayId;const isExtra=!COTTAGE_DAYS.find(b=>b.short===day.short);
+      {allDays.map(day=>{const dayId=day.id||day.short.replace(" ","_");const isEditing=editingId===dayId;const isExtra=!days.find(b=>b.short===day.short);
         return<Card key={dayId} style={{background:T.surface,border:isEditing?`2px solid ${T.amber}88`:`2px solid ${T.border}`}}>
           {isEditing?(<>
             <h4 style={{fontFamily:"'Cinzel',serif",fontSize:12,color:T.amber,marginBottom:12}}>Editing: {day.date}</h4>
@@ -6471,7 +6836,8 @@ function SlotRow({slot, editId, editTask, editType, setEditId, setEditTask, setE
 
 function DeckSlotEditor({ctx}){
   const {deckHands,showToast,doSaveDeckSlot,doDelDeckSlot,doInitDeckHands}=ctx;
-  const [activeDay,setActiveDay]=useState("Nov 26");
+  const tripShorts=tripDays(ctx.trip).map(d=>d.short);
+  const [chosenDay,setActiveDay]=useState(null);
   const [showAdd,setShowAdd]=useState(false);
   const [addType,setAddType]=useState("prep");
   const [addTask,setAddTask]=useState("");
@@ -6480,7 +6846,8 @@ function DeckSlotEditor({ctx}){
   const [editType,setEditType]=useState("prep");
   const slots=Object.values(deckHands);
   const slotsForDay=(day,type)=>slots.filter(s=>s.day===day&&s.type===type).sort((a,b)=>a.task.localeCompare(b.task));
-  const displayDays=[...new Set([...COTTAGE_DAYS.map(d=>d.short),...slots.map(s=>s.day)])];
+  const displayDays=[...new Set([...tripShorts,...slots.map(s=>s.day)])];
+  const activeDay=displayDays.includes(chosenDay)?chosenDay:displayDays[0];
   const addSlot=async()=>{if(!addTask.trim())return;const id=`${addType}_${activeDay.replace(" ","")}${Date.now()}`;await doSaveDeckSlot({id,day:activeDay,type:addType,task:addTask.trim(),claimedBy:null,claimedByName:""});showToast("Slot added!");setAddTask("");setShowAdd(false);};
   const saveEdit=async slot=>{await doSaveDeckSlot({...slot,task:editTask.trim(),type:editType});showToast("Slot updated!");setEditId(null);};
   const clearClaim=async slot=>{await doSaveDeckSlot({...slot,claimedBy:null,claimedByName:""});showToast("Assignment cleared.");};
@@ -6895,7 +7262,7 @@ function NotifyPanel({ctx}){
 }
 
 // ── Game Recommender (Gemini-powered) ─────────────────────────────────────────
-function GameRecommender({games, users, profile, food}){
+function GameRecommender({games, users, profile, food, trip}){
   const [playerCount, setPlayerCount] = useState("4");
   const [mood,        setMood]        = useState("");
   const [duration,    setDuration]    = useState("");
@@ -6919,7 +7286,7 @@ function GameRecommender({games, users, profile, food}){
       return parts.join(" ");
     }).join(", ");
 
-    return `We are at a board game cottage weekend (Nov 26-29, Alliston ON). Here's our situation:
+    return `We are at a board game cottage weekend (${tripRange(trip)}, ${tripPlace(trip)}). Here's our situation:
 
 - Players joining this session: ${playerCount}
 - Total crew registered: ${uList.length} people
@@ -7314,8 +7681,10 @@ export function CrewAssistant({ctx}){
     }); else sections.push("No itinerary set.");
 
     const cottageAddr = cottageAddress(itinMeta);
+    sections.push("=== TRIP ===");
+    sections.push(`${normalizeTrip(ctx.trip).name} at ${normalizeTrip(ctx.trip).place}, ${tripRange(ctx.trip)} ${tripYear(ctx.trip)}. Departure ${departureLabel(ctx.trip)}.`);
     sections.push("=== COTTAGE ADDRESS (ONLY source for where the cottage is, its address and directions) ===");
-    sections.push(`Yellow Cottage: ${cottageAddr}`);
+    sections.push(`${tripPlace(ctx.trip)}: ${cottageAddr}`);
     sections.push(`Google Maps: ${mapsSearchUrl(cottageAddr)}`);
 
     sections.push("=== GALLEY — FOOD BEING BROUGHT (Provisions) ===");
@@ -7370,7 +7739,7 @@ export function CrewAssistant({ctx}){
     sections.push("ENABLE NOTIFICATIONS: Personal Log tab -> tap Enable on the notification banner -> allow when the browser asks.");
     sections.push("VIEW SCHEDULE / MAP: Itinerary tab shows the full weekend plan, Google Maps, and activities for each day.");
     sections.push("SET THE COTTAGE ADDRESS (admin only): Engine Room -> Itinerary Days -> Check-in / Check-out section -> Cottage address -> Save. It sets the address and map on the Itinerary tab.");
-    sections.push("ENGINE ROOM (admins only; it only appears in the menu for crew an admin has approved). Has: Itinerary editor, Deck Hand slot editor, Deposit tracker, Crew Rank manager, and Notify panel for push notifications.");
+    sections.push("ENGINE ROOM (admins only; it only appears in the menu for crew an admin has approved). Has: Itinerary editor, Deck Hand slot editor, Deposit tracker, Crew Rank manager, and Notify panel for push notifications, and Trips (archive the current trip, start a new one, look back at past trips).");
     sections.push("INSTALL APP on iPhone: Open in Safari -> tap Share button -> Add to Home Screen.");
     sections.push("INSTALL APP on Android: Tap three-dot menu in Chrome -> Install App or Add to Home Screen.");
     sections.push("AI GAME RECOMMENDER: Cargo Hold tab -> tap Recommend button -> set player count, mood, duration -> tap What Should We Play.");
@@ -7518,7 +7887,7 @@ export function CrewAssistant({ctx}){
           <span style={{fontSize:22}}>🏴‍☠️</span>
           <div style={{flex:1}}>
             <div style={{fontFamily:"'Cinzel',serif",fontSize:13,fontWeight:700,color:T.amber,letterSpacing:".04em"}}>Crew Assistant</div>
-            <div style={{fontSize:10,color:T.hint}}>Powered by Gemini · Cottage Con 2026</div>
+            <div style={{fontSize:10,color:T.hint}}>Powered by Gemini · Cottage Con {tripYear(ctx.trip)}</div>
           </div>
           <button onClick={clear} title="Clear chat"
             style={{background:"none",border:`1px solid ${T.border}`,cursor:"pointer",color:T.hint,fontSize:12,fontFamily:"'Cinzel',serif",padding:"3px 8px",borderRadius:4}}>
