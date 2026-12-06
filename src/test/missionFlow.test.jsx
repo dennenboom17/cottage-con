@@ -17,7 +17,7 @@ const crew = {
   s: { id: 's', name: 'Sam', narrativeRole: 'smuggler' },
 }
 const snapshot = (docs) => ({ forEach: (fn) => Object.entries(docs).forEach(([id, data]) => fn({ id, data: () => data })), docChanges: () => [] })
-const listenerFor = (name) => onSnapshot.mock.calls.find(([ref]) => ref.name === name)?.findLast((a) => typeof a === 'function')
+const listenerFor = (name) => onSnapshot.mock.calls.find(([ref]) => ref.name === name)?.find((a) => typeof a === 'function')
 const writesTo = (col) => setDoc.mock.calls.filter(([ref]) => ref.col === col)
 
 // jsdom can't decode images or draw on a canvas, so stand in for the browser's bits that shrink a photo

@@ -33,6 +33,14 @@ vi.mock('firebase/firestore', () => ({
   getDocsFromServer: vi.fn(async () => ({ forEach: () => {} })),
   getDocFromServer: vi.fn(async () => ({ exists: () => false, data: () => undefined })),
   onSnapshot: vi.fn(() => () => {}),
+  updateDoc: vi.fn(async () => {}),
+  arrayUnion: vi.fn((...values) => ({ arrayUnion: values })),
+  arrayRemove: vi.fn((...values) => ({ arrayRemove: values })),
+  // a transaction reads with getDoc and writes with updateDoc, so tests can see both
+  runTransaction: vi.fn(async (db, work) => {
+    const { getDoc, updateDoc } = await import('firebase/firestore')
+    return work({ get: (ref) => getDoc(ref), update: (ref, patch) => updateDoc(ref, patch) })
+  }),
 }))
 
 vi.mock('firebase/messaging', () => ({

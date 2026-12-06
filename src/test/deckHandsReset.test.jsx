@@ -14,7 +14,7 @@ vi.setConfig({ testTimeout: 20000 })
 const me = { uid: 'me', email: 'mia@example.com', emailVerified: true, displayName: 'Mia' }
 const profile = (over = {}) => ({ id: 'me', name: 'Mia', email: 'mia@example.com', onboarded: true, crewRank: 'Enlisted', loginHistory: [], ...over })
 const snapshot = (docs, metadata) => ({ forEach: (fn) => Object.entries(docs).forEach(([id, data]) => fn({ id, data: () => data })), docChanges: () => [], metadata })
-const listener = (name) => onSnapshot.mock.calls.find(([ref]) => ref.name === name)?.findLast((a) => typeof a === 'function')
+const listener = (name) => onSnapshot.mock.calls.find(([ref]) => ref.name === name)?.find((a) => typeof a === 'function')
 const deckWrites = () => setDoc.mock.calls.filter(([ref]) => ref.col === 'deckHands')
 const annsSlot = { id: 'prep_Nov260', day: 'Nov 26', type: 'prep', task: 'Grocery run', claimedBy: 'ann', claimedByName: 'Ann' }
 const bensSlot = { id: 'clean_Nov261', day: 'Nov 26', type: 'cleanup', task: 'Common area tidy', claimedBy: 'ben', claimedByName: 'Ben' }

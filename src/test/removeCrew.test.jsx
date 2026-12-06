@@ -13,7 +13,7 @@ vi.setConfig({ testTimeout: 20000 })
 const me = { uid: 'me', email: 'mia@example.com', emailVerified: true, displayName: 'Mia' }
 const doc = (id, name, over = {}) => ({ id, name, email: `${name.toLowerCase()}@example.com`, onboarded: true, crewRank: 'Enlisted', loginHistory: [], ...over })
 const snapshot = (docs) => ({ forEach: (fn) => Object.entries(docs).forEach(([id, data]) => fn({ id, data: () => data })), docChanges: () => [] })
-const listenerFor = (name) => onSnapshot.mock.calls.find(([ref]) => ref.name === name)?.findLast((a) => typeof a === 'function')
+const listenerFor = (name) => onSnapshot.mock.calls.find(([ref]) => ref.name === name)?.find((a) => typeof a === 'function')
 const deletes = () => deleteDoc.mock.calls.map(([ref]) => `${ref.col}/${ref.id}`)
 const slotWrites = () => setDoc.mock.calls.filter(([ref]) => ref.col === 'deckHands')
 const slot = (id, over = {}) => ({ id, day: 'Nov 26', type: 'prep', task: 'Grocery run', claimedBy: null, claimedByName: '', ...over })

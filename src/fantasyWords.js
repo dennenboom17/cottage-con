@@ -73,6 +73,8 @@ export const FANTASY_WORDS = {
   "Remove from cargo hold": "Remove from the vault",
   "Game loaded into the hold! 🎲": "Game placed in the vault! 🎲",
   "Game removed from chest.": "Game removed from the vault.",
+  "{count} games loaded into the hold! 🎲": "{count} games placed in the vault! 🎲",
+  "Already in the hold": "Already in the vault",
   "No games in the Cargo Hold yet! Add some games first.": "No games in the Game Vault yet! Add some games first.",
   "Games in the Cargo Hold appear as suggestions. You can also type any game name.": "Games in the Game Vault appear as suggestions. You can also type any game name.",
 
@@ -115,7 +117,7 @@ export const FANTASY_WORDS = {
   // ── Quests ──
   "Loading the roster…": "Gathering the company…",
   "Preparing the roster…": "Preparing the quests…",
-  "Loading roster…": "Gathering the company…",
+  "No duties here.": "No quests here.",
   "Sign up for preparation and cleanup duties each day": "Take up preparation and cleanup quests each day",
   "My Duty Assignments": "My Quests",
 
@@ -204,7 +206,7 @@ export const FANTASY_WORDS = {
 // The chat assistant's fixed instructions name pages and people all through. Rather than keep a second copy of each,
 // these swaps are applied to that fixed text only (never to anything a person typed or saved). Order matters.
 const SWAPS = [
-  [/Cargo Hold/g, 'Game Vault'], [/CARGO HOLD/g, 'GAME VAULT'], [/Load Cargo/g, 'Add Game'],
+  [/Cargo Hold/g, 'Game Vault'], [/CARGO HOLD/g, 'GAME VAULT'], [/Load Cargo/g, 'Add Game'], [/Load into Hold/g, 'Place in the Vault'],
   [/Galley/g, 'Feast Hall'], [/GALLEY/g, 'FEAST HALL'], [/Voyage Menu/g, 'Feast Menu'],
   [/DECK HAND SLOTS/g, 'QUEST SLOTS'], [/Deck Hand slot/g, 'Quest slot'], [/Deck Hands/g, 'Quests'],
   [/Manifest tab/g, 'Ledger tab'], [/Update Ship's Log/g, 'Update Journal'], [/Personal Log/g, 'Journal'],

@@ -2,7 +2,7 @@ import React from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, within, act, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { setDoc, getDoc, onSnapshot, query, where } from 'firebase/firestore'
+import { updateDoc, setDoc, getDoc, onSnapshot, query, where } from 'firebase/firestore'
 import { onAuthStateChanged } from 'firebase/auth'
 import App, { shrinkProfilePhoto, PROFILE_PHOTO_DIM, PROFILE_PHOTO_MAX_CHARS } from '../App.jsx'
 
@@ -44,8 +44,8 @@ const me = { uid: 'me', email: 'mia@example.com', emailVerified: true, displayNa
 const profile = (over = {}) => ({ id: 'me', name: 'Mia', email: 'mia@example.com', onboarded: true, crewRank: 'Enlisted', loginHistory: [], ...over })
 const snapshot = (docs, metadata) => ({ forEach: (fn) => Object.entries(docs).forEach(([id, data]) => fn({ id, data: () => data })), docChanges: () => [], metadata })
 const callFor = (name) => onSnapshot.mock.calls.find(([ref]) => ref.name === name)
-const listenerFor = (name) => callFor(name)?.findLast((a) => typeof a === 'function')
-const pictureWrites = () => setDoc.mock.calls.filter(([ref, data]) => ref.col === 'users' && ref.id === 'me' && 'picture' in data)
+const listenerFor = (name) => callFor(name)?.find((a) => typeof a === 'function')
+const pictureWrites = () => [...setDoc.mock.calls, ...updateDoc.mock.calls].filter(([ref, data]) => ref.col === 'users' && ref.id === 'me' && 'picture' in data)
 
 async function openApp(over = {}) {
   onAuthStateChanged.mockImplementation((_a, cb) => { cb(me); return () => {} })
@@ -95,10 +95,10 @@ describe('profile pictures', () => {
     fireEvent.change(input, { target: { files: [new File(['x'.repeat(100000)], 'me.png', { type: 'image/png' })] } })
     await act(async () => { await new Promise((r) => setTimeout(r, 50)) })
     setDoc.mockClear()
+    updateDoc.mockClear()
     await user.click(screen.getByRole('button', { name: /Update Ship's Log/ }))
     await vi.waitFor(() => expect(pictureWrites()).toHaveLength(1))
-    expect(pictureWrites()[0][1].picture).toBe('data:image/jpeg;base64,SMALL-256x192')
-    expect(pictureWrites()[0][1].name).toBe('Mia')
+    expect(pictureWrites()[0][1]).toEqual({ picture: 'data:image/jpeg;base64,SMALL-256x192' }) // only what changed
   })
 })
 

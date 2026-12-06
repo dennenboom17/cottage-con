@@ -11,7 +11,7 @@ vi.setConfig({ testTimeout: 20000 }) // these drive the whole app, so they are s
 const me = { uid: 'me', email: 'mia@example.com', emailVerified: true, displayName: 'Mia' }
 const doc = (id, name, over = {}) => ({ id, name, email: `${name.toLowerCase()}@example.com`, onboarded: true, crewRank: 'Enlisted', loginHistory: [], ...over })
 const snapshot = (docs) => ({ forEach: (fn) => Object.entries(docs).forEach(([id, data]) => fn({ id, data: () => data })), docChanges: () => [] })
-const listenerFor = (name) => onSnapshot.mock.calls.find(([ref]) => ref.name === name)?.findLast((a) => typeof a === 'function')
+const listenerFor = (name) => onSnapshot.mock.calls.find(([ref]) => ref.name === name)?.find((a) => typeof a === 'function')
 const userWrites = () => setDoc.mock.calls.filter(([ref]) => ref.col === 'users')
 
 // Opens the app as Mia, with the given crew. `profileOver` is what her profile held at sign-in.

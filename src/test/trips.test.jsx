@@ -17,7 +17,7 @@ vi.setConfig({ testTimeout: 30000 })
 let store, log, failOn
 const colOf = (name) => (store[name] ||= {})
 const snap = (docs) => ({ forEach: (fn) => Object.entries(docs).forEach(([id, data]) => fn({ id, data: () => structuredClone(data) })), docChanges: () => [] })
-const read = async (ref) => snap(Object.fromEntries(Object.entries(colOf(ref.name)).filter(([, d]) => !ref.filter || d[ref.filter.field] === ref.filter.value)))
+const read = async (ref) => snap(Object.fromEntries(Object.entries(colOf(ref.name)).filter(([, d]) => (ref.filters || []).every((f) => d[f.field] === f.value))))
 function useStore(initial) {
   store = structuredClone(initial); log = []; failOn = null
   setDoc.mockImplementation(async (ref, data, opts) => {
@@ -33,7 +33,7 @@ function useStore(initial) {
   getDocsFromServer.mockImplementation(read)
   getDocs.mockImplementation(read)
   getDocFromServer.mockImplementation(async (ref) => ({ exists: () => !!colOf(ref.col)[ref.id], data: () => colOf(ref.col)[ref.id] }))
-  query.mockImplementation((ref, filter) => ({ ...ref, filter }))
+  query.mockImplementation((ref, ...filters) => ({ ...ref, filters }))
 }
 
 const BIG = 'data:image/png;base64,' + 'A'.repeat(70000)
@@ -251,7 +251,7 @@ describe('screens follow the current trip', () => {
 
 // ── Engine Room → Trips, in the whole app ──
 const me = { uid: 'me', email: 'mia@example.com', emailVerified: true, displayName: 'Mia' }
-const listenerFor = (name) => onSnapshot.mock.calls.find(([ref]) => ref.name === name)?.findLast((a) => typeof a === 'function')
+const listenerFor = (name) => onSnapshot.mock.calls.find(([ref]) => ref.name === name)?.find((a) => typeof a === 'function')
 
 async function openTrips() {
   onAuthStateChanged.mockImplementation((_a, cb) => { cb(me); return () => {} })

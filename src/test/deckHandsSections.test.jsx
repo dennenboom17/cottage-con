@@ -166,9 +166,9 @@ describe('end to end in the app', () => {
     render(<App />)
     await screen.findByRole('navigation', { name: 'Main' })
     // the server answers with the duty slots (Deck Hands waits for that before showing anything)
-    await vi.waitFor(() => expect(onSnapshot.mock.calls.find(([ref]) => ref.name === 'deckHands')?.findLast((a) => typeof a === 'function')).toBeTypeOf('function'))
-    act(() => onSnapshot.mock.calls.find(([ref]) => ref.name === 'settings').findLast((a) => typeof a === 'function')(snapshot({})))
-    act(() => onSnapshot.mock.calls.find(([ref]) => ref.name === 'deckHands').findLast((a) => typeof a === 'function')(snapshot({ a: { id: 'a', day: 'Nov 26', type: 'prep', task: 'Task', claimedBy: null } })))
+    await vi.waitFor(() => expect(onSnapshot.mock.calls.find(([ref]) => ref.name === 'deckHands')?.find((a) => typeof a === 'function')).toBeTypeOf('function'))
+    act(() => onSnapshot.mock.calls.find(([ref]) => ref.name === 'settings').find((a) => typeof a === 'function')(snapshot({})))
+    act(() => onSnapshot.mock.calls.find(([ref]) => ref.name === 'deckHands').find((a) => typeof a === 'function')(snapshot({ a: { id: 'a', day: 'Nov 26', type: 'prep', task: 'Task', claimedBy: null } })))
     return userEvent.setup()
   }
   const tile = (label) => screen.getByText(label).parentElement

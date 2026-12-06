@@ -2,7 +2,7 @@ import React from 'react'
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, waitFor, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { setDoc, getDoc, onSnapshot } from 'firebase/firestore'
+import { updateDoc, setDoc, getDoc, onSnapshot } from 'firebase/firestore'
 import { onAuthStateChanged } from 'firebase/auth'
 import App, { EngineRoom, WelcomeTourManager, resetOnboardingForAll, syncLiveProfileFields } from '../App.jsx'
 
@@ -149,7 +149,7 @@ describe('App – tour reset vs. a signed-in player', () => {
   const me = { uid: 'me', email: 'ann@example.com', emailVerified: true, displayName: 'Ann Lee' }
   const profileDoc = (over = {}) => ({ id: 'me', name: 'Ann Lee', email: 'ann@example.com', onboarded: true, crewRank: 'Enlisted', loginHistory: [], ...over })
   const snapshot = (docs) => ({ forEach: (fn) => Object.entries(docs).forEach(([id, data]) => fn({ id, data: () => data })), docChanges: () => [] })
-  const listenerFor = (name) => onSnapshot.mock.calls.find(([ref]) => ref.name === name)?.findLast((a) => typeof a === 'function')
+  const listenerFor = (name) => onSnapshot.mock.calls.find(([ref]) => ref.name === name)?.find((a) => typeof a === 'function')
 
   it("does not write the player's old onboarded:true back over an admin's reset when they save their profile (regression)", async () => {
     onAuthStateChanged.mockImplementation((_a, cb) => { cb(me); return () => {} })
@@ -166,10 +166,14 @@ describe('App – tour reset vs. a signed-in player', () => {
     expect(await screen.findByText('PAID')).toBeInTheDocument() // profile follows the live record
 
     setDoc.mockClear()
+    updateDoc.mockClear()
+    const nameBox = screen.getByDisplayValue('Ann Lee')
+    await user.clear(nameBox)
+    await user.type(nameBox, 'Annie')
     await user.click(screen.getByRole('button', { name: /update ship's log/i }))
-    await waitFor(() => expect(setDoc).toHaveBeenCalled())
-    const saved = setDoc.mock.calls.at(-1)[1]
-    expect(saved.onboarded).toBe(false) // not the stale true from sign-in
-    expect(saved.deposit).toBe(true)
+    await waitFor(() => expect(updateDoc).toHaveBeenCalled())
+    // only the changed field is written, so the stale onboarded:true (and deposit) from sign-in can't go back
+    expect(updateDoc.mock.calls.at(-1)[1]).toEqual({ name: 'Annie' })
+    expect(setDoc).not.toHaveBeenCalled()
   })
 })

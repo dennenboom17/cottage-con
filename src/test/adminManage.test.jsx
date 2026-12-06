@@ -1,6 +1,6 @@
 import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, within, act } from '@testing-library/react'
+import { waitFor, render, screen, within, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { onSnapshot } from 'firebase/firestore'
 import { onAuthStateChanged } from 'firebase/auth'
@@ -49,6 +49,8 @@ describe('Cargo Hold', () => {
 
   it("keeps the owner as the owner when an admin edits someone else's game", async () => {
     const ctx = mkCtx({ g1: game('g1', 'Wingspan') }, { isAdmin: true })
+    // changing the name starts a lookup, which must not reach the network
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 500, text: async () => '' })))
     render(<GameChest ctx={ctx} />)
     await openRow('Wingspan')
     await userEvent.click(screen.getByTitle('Edit this game entry'))
@@ -56,7 +58,7 @@ describe('Cargo Hold', () => {
     await userEvent.clear(name)
     await userEvent.type(name, 'Wingspan Asia')
     await userEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
-    expect(ctx.doSaveGame).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(ctx.doSaveGame).toHaveBeenCalledTimes(1)) // after the lookup has answered
     const saved = ctx.doSaveGame.mock.calls[0][0]
     expect(saved).toMatchObject({ id: 'g1', name: 'Wingspan Asia', ownerId: 'u2', likes: ['x'] })
   })
@@ -249,7 +251,7 @@ describe('admin rights come from the admin flag, in the whole app', () => {
   const me = { uid: 'me', email: 'mia@example.com', emailVerified: true, displayName: 'Mia' }
   const doc = (id, name, over = {}) => ({ id, name, email: `${name.toLowerCase()}@example.com`, onboarded: true, crewRank: 'Enlisted', loginHistory: [], ...over })
   const snapshot = (docs) => ({ forEach: (fn) => Object.entries(docs).forEach(([id, data]) => fn({ id, data: () => data })), docChanges: () => [] })
-  const listenerFor = (name) => onSnapshot.mock.calls.find(([ref]) => ref.name === name)?.findLast((a) => typeof a === 'function')
+  const listenerFor = (name) => onSnapshot.mock.calls.find(([ref]) => ref.name === name)?.find((a) => typeof a === 'function')
 
   async function openGalley(crew) {
     onAuthStateChanged.mockImplementation((_a, cb) => { cb(me); return () => {} })

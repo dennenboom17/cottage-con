@@ -21,7 +21,7 @@ const snapshot = ({ docs = {}, added = [] } = {}) => ({
   forEach: (fn) => Object.entries(docs).forEach(([id, data]) => fn({ id, data: () => data })),
   docChanges: () => added.map((data) => ({ type: 'added', doc: { data: () => data } })),
 })
-const listenerFor = (name) => onSnapshot.mock.calls.find(([ref]) => ref.name === name)?.findLast((a) => typeof a === 'function')
+const listenerFor = (name) => onSnapshot.mock.calls.find(([ref]) => ref.name === name)?.find((a) => typeof a === 'function')
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 beforeEach(() => {

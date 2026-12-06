@@ -331,7 +331,7 @@ describe('picking the story for a new trip', () => {
 
 describe('the rest of the app follows the trip', () => {
   const docs = (entries) => ({ forEach: (fn) => Object.entries(entries).forEach(([id, data]) => fn({ id, data: () => data })), docChanges: () => [] })
-  const listenerFor = (name) => onSnapshot.mock.calls.findLast(([ref]) => ref.name === name)?.findLast((a) => typeof a === 'function')
+  const listenerFor = (name) => onSnapshot.mock.calls.findLast(([ref]) => ref.name === name)?.find((a) => typeof a === 'function')
 
   it('themes the result banner and the footer from the saved trip', async () => {
     window.matchMedia = vi.fn(() => ({ matches: false }))

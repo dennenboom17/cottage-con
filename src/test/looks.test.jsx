@@ -39,7 +39,7 @@ const DATA = {
 const PAGES = ['dashboard', 'itinerary', 'games', 'potluck', 'deckhands', 'manifest', 'engineroom', 'profile']
 
 const docs = (entries) => ({ metadata: { fromCache: false }, forEach: (fn) => Object.entries(entries).forEach(([id, data]) => fn({ id, data: () => data })), docChanges: () => [] })
-const listenerFor = (name) => onSnapshot.mock.calls.findLast(([ref]) => ref.name === name)?.findLast((a) => typeof a === 'function')
+const listenerFor = (name) => onSnapshot.mock.calls.findLast(([ref]) => ref.name === name)?.find((a) => typeof a === 'function')
 const sendTrip = (trip) => act(() => { listenerFor('settings')(docs(trip ? { trip } : {})) })
 const goTo = (page) => act(() => {
   window.history.replaceState(null, '', `#/${page}`)

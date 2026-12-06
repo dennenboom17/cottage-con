@@ -6,7 +6,7 @@ import {
   signOut, updateProfile, sendPasswordResetEmail, sendEmailVerification,
 } from "firebase/auth";
 import {
-  getFirestore, doc, setDoc, getDoc, deleteDoc, query, where, getDocs, getDocFromServer, getDocsFromServer,
+  getFirestore, doc, setDoc, getDoc, updateDoc, deleteDoc, arrayUnion, arrayRemove, runTransaction, query, where, getDocs, getDocFromServer, getDocsFromServer,
   collection, onSnapshot,
 } from "firebase/firestore";
 import {
@@ -68,13 +68,13 @@ export async function askGemini(prompt, history = [], story = STORIES.steampunk)
         generationConfig: { maxOutputTokens: 1024, temperature: 0.7 },
       }),
     });
-  } catch(e) {
+  } catch {
     throw new Error("Network error reaching Gemini. Check your internet connection.");
   }
 
   if(!res.ok) {
     let detail = "";
-    try { const j = await res.json(); detail = j?.error?.message || ""; } catch(_){}
+    try { const j = await res.json(); detail = j?.error?.message || ""; } catch { /* no detail to add */ }
     if(res.status === 400) throw new Error(`Bad request: ${detail || "check your API key and model name."}`);
     if(res.status === 401 || res.status === 403) throw new Error(`API key invalid or missing permissions. Get a key at https://aistudio.google.com/apikey`);
     if(res.status === 404) throw new Error(`Model not found: ${GEMINI_MODEL}. Check the model name is correct and available in your region.`);
@@ -122,6 +122,7 @@ const FOOD_CATS = ["Appetizer","Main","Side","Dessert","Snack","Drinks","Condime
 const SUPP_CATS = ["Kitchen","Outdoor","Sleeping","Hygiene","Entertainment","Safety","Cleaning","Other"];
 const AV_COLORS = ["#D4A72C","#5BBFB5","#93C5FD","#C07840","#CC60FF","#4ADE80","#F87171","#6B8FD4"];
 const MAX_IMG   = 800 * 1024; // 800 KB
+const MAX_RECEIPT_CHARS = 900000; // a Firestore document holds at most 1 MiB
 const CREW_RANKS = {
   "Officer":  {icon:"⚓", bg:"#1a2540", text:"#E8C840", border:"#6B6018", glow:"#E8C840"},
   "Enlisted": {icon:"⚙️", bg:"#0a1828", text:"#93C5FD", border:"#206880", glow:"#93C5FD"},
@@ -1395,6 +1396,17 @@ export const avColor     = (n="") => AV_COLORS[(n.charCodeAt(0)||0)%AV_COLORS.le
 export const uid         = ()     => Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 export const fsSet = (col,id,data) => setDoc(doc(db,col,id), data, {merge:true});
 export const fsDel = (col,id)      => deleteDoc(doc(db,col,id));
+// Changes fields of a document that already exists. Unlike fsSet it never creates one, so a removed entry stays removed.
+export const fsUpdate = (col,id,patch) => updateDoc(doc(db,col,id), patch);
+// Changes a duty slot as it is on the server right now, so two people can't both take it. `change` gets the slot and returns
+// the new fields, or null to leave it alone. Resolves to whether anything changed.
+export const changeSlot = (slotId, change) => runTransaction(db, async tx=>{
+  const ref = doc(db,"deckHands",slotId);
+  const snap = await tx.get(ref);
+  const patch = snap.exists() ? change(snap.data()) : null;
+  if(patch) tx.update(ref, patch);
+  return !!patch;
+});
 
 // ── Trips ─────────────────────────────────────────────────────────────────────
 // The current trip lives in settings/trip. Until someone starts a new one there is no such doc and DEFAULT_TRIP applies.
@@ -1555,19 +1567,57 @@ export async function fetchTripArchives(){
   const list=[]; (await getDocs(collection(db,"tripArchive"))).forEach(x=>list.push({ ...x.data(), id:x.id }));
   return list.sort((a,b)=>String(b.startDate).localeCompare(String(a.startDate)));
 }
+// What the read-only view of a past trip shows. Scores and mission proof photos are archived but not shown,
+// so they aren't downloaded.
+const ARCHIVE_VIEW_COLLECTIONS = TRIP_COLLECTIONS.filter(c=>!["suspectScores","missionProofs"].includes(c));
 // → {games:[…], food:[…], …}, each entry with its original id
 export async function fetchTripArchive(tripId){
-  const by = Object.fromEntries(TRIP_COLLECTIONS.map(c=>[c,[]]));
-  (await getDocs(query(collection(db,"tripArchiveItems"), where("tripId","==",tripId)))).forEach(x=>{
-    const item = x.data();
-    by[item.col]?.push({ ...item.data, id:item.docId });
-  });
+  const by = Object.fromEntries(ARCHIVE_VIEW_COLLECTIONS.map(c=>[c,[]]));
+  await Promise.all(ARCHIVE_VIEW_COLLECTIONS.map(async col=>{
+    (await getDocs(query(collection(db,"tripArchiveItems"), where("tripId","==",tripId), where("col","==",col)))).forEach(x=>{
+      const item = x.data();
+      by[col].push({ ...item.data, id:item.docId });
+    });
+  }));
   return by;
 }
-export const subCol = (name,set,opts) => {
+// The same game however it was typed (a title with no Latin letters keeps its own spelling)
+const gameKey = name => normalizeName(name) || String(name||"").trim().toLowerCase();
+
+// The games one person added on earlier trips, each title once (as it was on the latest of them). Only their own games
+// are asked for, so the Firestore rules can let people read just those from the archive.
+export async function fetchMyPastGames(userId, currentTripId){
+  const found = await getDocs(query(collection(db,"tripArchiveItems"), where("col","==","games"), where("data.ownerId","==",userId)));
+  const mine = [];
+  found.forEach(x=>{
+    const item = x.data();
+    if(item.tripId!==currentTripId && !item.data?.isRequest && item.data?.name?.trim()) mine.push(item);
+  });
+  // trip names are a nicety: someone who can't read the trip summaries still gets their games
+  const trips = mine.length ? await fetchTripArchives().catch(()=>[]) : [];
+  const info = Object.fromEntries(trips.map(t=>[t.id,t]));
+  const when = id => info[id]?.startDate || /\d{4}-\d{2}-\d{2}/.exec(id)?.[0] || "";
+  mine.sort((a,b)=>when(b.tripId).localeCompare(when(a.tripId)));
+  const byKey = new Map();
+  for(const item of mine){
+    const key = gameKey(item.data.name);
+    if(!byKey.has(key)) byKey.set(key, { key, game:item.data, tripName:info[item.tripId]?.name || "" });
+  }
+  return [...byKey.values()].sort((a,b)=>a.game.name.localeCompare(b.game.name));
+}
+
+// A fresh entry for the current trip: the game's details, none of its old votes
+export const pastGameCopy = (g, ownerId, id) => ({ id, name:g.name.trim(), bggUrl:g.bggUrl||"", minPlayers:g.minPlayers||"",
+  maxPlayers:g.maxPlayers||"", category:g.category||"", description:g.description||"", ownerId, likes:[], isRequest:false });
+
+export const subCol = (name,set,opts,onError) => {
   const onNext = s=>{const d={};s.forEach(x=>d[x.id]=x.data());set(d,s.metadata);};
-  return opts ? onSnapshot(collection(db,name), opts, onNext) : onSnapshot(collection(db,name), onNext);
+  const onFail = e=>{ console.error(`[data] ${name}:`, e); onError?.(name); };
+  return opts ? onSnapshot(collection(db,name), opts, onNext, onFail) : onSnapshot(collection(db,name), onNext, onFail);
 };
+// What each collection is called when it can't be loaded
+const COLLECTION_LABELS = { users:"people", games:"games", food:"food", supplies:"gear", voyageMenu:"meal plan", deckHands:"sign-ups",
+  receipts:"receipts", itinerary:"itinerary", suspectScores:"leaderboard", missionClaims:"mission claims", settings:"trip settings" };
 export const sumAmount = list      => list.reduce((s,r)=>s+(parseFloat(r.amount)||0),0);
 
 // ── Image upload hook with size validation ────────────────────────────────────
@@ -1820,7 +1870,7 @@ export function Avatar({name="?",picture,size=72}){
   return <div style={{width:size,height:size,borderRadius:"50%",background:avColor(name),display:"flex",alignItems:"center",justifyContent:"center",color:T.text,fontSize:size*.36,fontWeight:700,border:`2px solid ${T.border2}`,flexShrink:0}}>{getInitials(name)}</div>;
 }
 
-export function Btn({children,variant="primary",size="md",style={},disabled,onClick,ariaLabel}){
+export function Btn({children,variant="primary",size="md",style={},disabled,onClick,onMouseDown,ariaLabel}){
   const V={
     primary: {background:`linear-gradient(135deg,${T.amber},${T.amberGlow})`,color:T.onAccent,border:"none",boxShadow:`0 2px 12px ${T.amber}44`},
     ghost:   {background:"transparent",color:T.text,border:`2px solid ${T.border2}`},
@@ -1828,7 +1878,7 @@ export function Btn({children,variant="primary",size="md",style={},disabled,onCl
     danger:  {background:"transparent",color:T.danger,border:`1.5px solid ${T.danger}55`},
   };
   const S={sm:{fontSize:12,padding:"5px 12px"},md:{fontSize:14,padding:"9px 20px"},lg:{fontSize:15,padding:"11px 24px"}};
-  return <button disabled={disabled} onClick={onClick} aria-label={ariaLabel}
+  return <button disabled={disabled} onClick={onClick} onMouseDown={onMouseDown} aria-label={ariaLabel}
     style={{fontFamily:"'Cinzel',serif",fontWeight:600,borderRadius:6,cursor:disabled?"not-allowed":"pointer",transition:"all .15s",display:"inline-flex",alignItems:"center",justifyContent:"center",gap:6,opacity:disabled?.5:1,letterSpacing:".03em",...S[size],...V[variant],...style}}>
     {children}
   </button>;
@@ -2010,7 +2060,7 @@ export function OnboardingModal({ctx}){
 
   const dismiss=async()=>{
     setShow(false);
-    await doUpdateProfile({...profile,onboarded:true});
+    await doUpdateProfile({onboarded:true});
   };
 
   const PAGES=[
@@ -2271,7 +2321,7 @@ export function getDeviceInfo(){
 
 
 // ── Push Notifications ────────────────────────────────────────────────────────
-function usePushNotifications(authUser, profile, doUpdateProfile, showToast){
+function usePushNotifications(authUser, doUpdateProfile, showToast){
   const showToastRef = useRef(showToast);
   useEffect(()=>{ showToastRef.current = showToast; },[showToast]);
   // `Notification` is undeclared (not just undefined) on iOS Safari outside an installed PWA — guard with typeof
@@ -2361,7 +2411,7 @@ function usePushNotifications(authUser, profile, doUpdateProfile, showToast){
 
       // 4. Save token to Firestore
       if(token){
-        await doUpdateProfile({...profile, fcmToken: token, fcmTokenUpdated: Date.now()});
+        await doUpdateProfile({fcmToken: token, fcmTokenUpdated: Date.now()});
         console.log("FCM: token saved to Firestore ✓");
         setPermission("granted");
       } else {
@@ -2486,14 +2536,14 @@ export async function lookupBGG(gameName, known) {
   const details = await fetchBggDetails(ref?.name || cleanedName, ref?.year || "");
 
   if(ref){
-    const { rememberedId, ...rest } = details || {};
+    const { rememberedId:_unused, ...rest } = details || {};
     return { ...BGG_BLANK, ...rest, name: ref.name, rating: String(ref.rating || ""), year: String(ref.year || ""),
       bggId: ref.id, bggUrl: bggGameUrl(ref.id), source: "index", candidates: [] };
   }
   if(matcher){ // index loaded, no exact match: never trust the model's remembered id
     const candidates = found.candidates;
     if(!details && !candidates.length) return null;
-    const { rememberedId, ...rest } = details || {};
+    const { rememberedId:_unused, ...rest } = details || {};
     // keep the user's own spelling — an unconfirmed title shouldn't be silently renamed by the model
     return { ...BGG_BLANK, ...rest, name: cleanedName, bggId: null,
       bggUrl: bggSearchUrl(cleanedName), source: "search", candidates };
@@ -2643,6 +2693,8 @@ export default function App(){
   const [teamSettings, setTeamSettings] = useState({});
   const [tripSettings, setTripSettings] = useState({});
   const [tripLoaded, setTripLoaded] = useState(false); // the server has said which trip this is
+  const [signInFailed, setSignInFailed] = useState(false); // signed in, but the profile couldn't be read
+  const [loadErrors, setLoadErrors] = useState([]); // collections whose live updates failed
   const [view,      setViewState] = useState("login");
   const viewRef = useRef("login"); // the view the page is showing, readable from event listeners
   const [viewSection, setViewSection] = useState(null); // which section of it to scroll to (see VIEW_SECTIONS)
@@ -2684,8 +2736,11 @@ export default function App(){
 
   useEffect(()=>onAuthStateChanged(auth, async user=>{
     setAuthUser(user??null);
+    setSignInFailed(false);
     if(user){
-      const snap=await getDoc(doc(db,"users",user.uid));
+      let snap;
+      try{ snap=await getDoc(doc(db,"users",user.uid)); }
+      catch(e){ console.error("[sign-in] profile read failed:",e); setSignInFailed(true); return; }
       if(snap.exists()){
         const data=snap.data();
         const device=getDeviceInfo();
@@ -2696,12 +2751,13 @@ export default function App(){
           // Append to login history (keep last 10)
           loginHistory:[{ts:Date.now(),...device},...(data.loginHistory||[])].slice(0,10),
         };
-        fsSet("users",user.uid,{...data,...loginUpdate});
+        const quietly = e=>console.warn("[sign-in] profile update failed:",e);
+        fsSet("users",user.uid,loginUpdate).catch(quietly); // only what changed: everyone downloads this doc again
         setProfile({...data,...loginUpdate});
         // Pictures saved before they were kept small: shrink your own, once, in the background
         shrinkProfilePhoto(data.picture).then(picture=>{
           if(picture===data.picture) return;
-          fsSet("users",user.uid,{picture});
+          fsSet("users",user.uid,{picture}).catch(quietly);
           setProfile(p=>p?{...p,picture}:p);
         });
         { const t = landingTarget(); setView(t.view, {replace:true, section:t.section}); }
@@ -2714,19 +2770,22 @@ export default function App(){
     if(!authUser) return;
     setDeckHandsLoaded(false); // (re)subscribing: wait for the server again
     setTripLoaded(false);
+    setLoadErrors([]);
     let notifHistoryLoaded=false;
+    const lost = name => setLoadErrors(list=>list.includes(name)?list:[...list,name]);
+    const sub = (name,set,opts) => subCol(name,set,opts,lost);
     const subs=[
-      subCol("users",      setUsers),
-      subCol("games",      setGames),
-      subCol("food",       setFood),
-      subCol("supplies",   setSupplies),
-      subCol("voyageMenu", setVoyageMenu),
-      subCol("deckHands",  (d,meta)=>{ setDeckHands(d); if(!meta?.fromCache) setDeckHandsLoaded(true); }, {includeMetadataChanges:true}),
-      subCol("receipts",   setReceipts),
-      subCol("itinerary",  setItinerary),
-      subCol("suspectScores", setSuspectScores),
-      subCol("missionClaims", setMissionClaims),
-      subCol("settings",   (d,meta)=>{setCostSettings(d?.costCalc||{});setItinMeta(d?.itinMeta||{});setTeamSettings(d?.teamVictory||{});setTripSettings(d?.trip||{});
+      sub("users",      setUsers),
+      sub("games",      setGames),
+      sub("food",       setFood),
+      sub("supplies",   setSupplies),
+      sub("voyageMenu", setVoyageMenu),
+      sub("deckHands",  (d,meta)=>{ setDeckHands(d); if(!meta?.fromCache) setDeckHandsLoaded(true); }, {includeMetadataChanges:true}),
+      sub("receipts",   setReceipts),
+      sub("itinerary",  setItinerary),
+      sub("suspectScores", setSuspectScores),
+      sub("missionClaims", setMissionClaims),
+      sub("settings",   (d,meta)=>{setCostSettings(d?.costCalc||{});setItinMeta(d?.itinMeta||{});setTeamSettings(d?.teamVictory||{});setTripSettings(d?.trip||{});
         if(!meta?.fromCache) setTripLoaded(true);}, {includeMetadataChanges:true}),
       // Only notifications from the last few minutes (the margin allows for clock differences between devices); the full
       // history used to be downloaded on every load just to be skipped
@@ -2744,7 +2803,7 @@ export default function App(){
             }
           }
         });
-      }),
+      }, e=>console.error("[data] notifications:", e)),
     ];
     return()=>subs.forEach(u=>u());
   },[authUser]);
@@ -2753,39 +2812,47 @@ export default function App(){
     setProfile(p=>syncLiveProfileFields(p, users[authUser?.uid]));
   },[users, authUser?.uid]);
 
-  const doRegister=async(email,pw,name,dietary,picture)=>{
-    const cred=await createUserWithEmailAndPassword(auth,email,pw);
-    await updateProfile(cred.user,{displayName:name});
-    const prof={id:cred.user.uid,name,email,dietary,picture:await shrinkProfilePhoto(picture||""),crewRank:"Enlisted",createdAt:Date.now(),onboarded:false};
-    await setDoc(doc(db,"users",cred.user.uid),prof);
+  // Writes a new crew entry for a signed-in account and takes them in
+  const createProfile=async(user,email,name,dietary,picture)=>{
+    const prof={id:user.uid,name,email,dietary,picture:await shrinkProfilePhoto(picture||""),crewRank:"Enlisted",createdAt:Date.now(),onboarded:false};
+    await setDoc(doc(db,"users",user.uid),prof);
     setProfile(prof); { const t = landingTarget(); setView(t.view, {replace:true, section:t.section}); }
     showToast(`${say("All aboard, {name}!",{name:name.split(" ")[0]})} ${G.spark}`);
   };
+  const doRegister=async(email,pw,name,dietary,picture)=>{
+    const cred=await createUserWithEmailAndPassword(auth,email,pw);
+    await updateProfile(cred.user,{displayName:name});
+    await createProfile(cred.user,email,name,dietary,picture);
+  };
+  // The setup screen: the account exists (for example someone an admin removed has signed in again), the crew entry doesn't
+  const doCreateProfile=(name,dietary,picture)=>createProfile(authUser,authUser.email||"",name,dietary,picture);
   const doLogin  = (email,pw)=>signInWithEmailAndPassword(auth,email,pw);
   const doLogout = async()=>{ await signOut(auth); clearViewHash(); setView("login"); };
-  const doUpdateProfile = async u=>{
-    const picture=await shrinkProfilePhoto(u.picture);
-    const p=picture===u.picture?u:{...u,picture};
-    await fsSet("users",authUser.uid,p); setProfile(p); showToast(`${say("Captain's log updated!")} ${G.spark}`);
+  // `patch` holds only the fields being changed, so nothing stale from sign-in is written back. Returns whether it worked.
+  const doUpdateProfile = async patch=>{
+    try{
+      const next = {...patch};
+      if(next.picture!==undefined) next.picture = await shrinkProfilePhoto(next.picture);
+      if(Object.keys(next).length) await fsUpdate("users",authUser.uid,next);
+      setProfile(p=>({...p,...next}));
+      showToast(`${say("Captain's log updated!")} ${G.spark}`);
+      return true;
+    }catch(e){
+      console.error("[profile] save failed:",e);
+      showToast("⚠️ Couldn't save your profile. Check your connection and try again.");
+      return false;
+    }
   };
-  const doLogGamePlayed = async (uid, gameName) => {
-    const u = users[uid]||{};
-    const played = u.gamesPlayed||[];
-    if(played.includes(gameName)) return; // no dupes
-    await fsSet("users", uid, {...u, gamesPlayed:[...played, gameName]});
-  };
-  const doRemoveGamePlayed = async (uid, gameName) => {
-    const u = users[uid]||{};
-    const played = (u.gamesPlayed||[]).filter(g=>g!==gameName);
-    await fsSet("users", uid, {...u, gamesPlayed:played});
-  };
-  const {permission:notifPerm, supported:notifSupported, requestPermission} = usePushNotifications(authUser, profile, doUpdateProfile, showToast);
+  const doLogGamePlayed    = (userId, gameName) => fsUpdate("users", userId, {gamesPlayed:arrayUnion(gameName)});
+  const doRemoveGamePlayed = (userId, gameName) => fsUpdate("users", userId, {gamesPlayed:arrayRemove(gameName)});
+  const {permission:notifPerm, supported:notifSupported, requestPermission} = usePushNotifications(authUser, doUpdateProfile, showToast);
   const doSaveGame   = g=>fsSet("games",g.id,g);
   const doDelGame    = async id=>{ await fsDel("games",id); showToast(say("Game removed from chest.")); };
+  // arrayUnion / arrayRemove change just this person's vote, so votes cast at the same moment are all kept
   const doToggleLike = async gameId=>{
     const g=games[gameId]; if(!g) return;
-    const likes=g.likes||[];
-    await fsSet("games",gameId,{...g,likes:likes.includes(authUser.uid)?likes.filter(x=>x!==authUser.uid):[...likes,authUser.uid]});
+    const mine=authUser.uid;
+    await fsUpdate("games",gameId,{likes:(g.likes||[]).includes(mine)?arrayRemove(mine):arrayUnion(mine)});
   };
   const doSaveFood   = item=>fsSet("food",item.id,item);
   const doDelFood    = async id=>{ await fsDel("food",id); showToast("Removed."); };
@@ -2806,12 +2873,21 @@ export default function App(){
 
   // Deck hands actions
   const doClaimSlot = async (slotId, claimUid, name) => {
-    const slot = deckHands[slotId]; if (!slot) return;
-    await fsSet("deckHands", slotId, { ...slot, claimedBy: claimUid, claimedByName: name });
+    try{
+      const got = await changeSlot(slotId, slot=>slot.claimedBy && slot.claimedBy!==claimUid ? null : { claimedBy:claimUid, claimedByName:name });
+      if(!got) showToast("Someone else just took that one.");
+    }catch(e){
+      console.error("[duties] sign-up failed:",e);
+      showToast("⚠️ Couldn't sign you up. Check your connection and try again.");
+    }
   };
   const doUnclaimSlot = async slotId => {
-    const slot = deckHands[slotId]; if (!slot) return;
-    await fsSet("deckHands", slotId, { ...slot, claimedBy: null, claimedByName: "" });
+    try{
+      await changeSlot(slotId, slot=>slot.claimedBy===authUser?.uid ? { claimedBy:null, claimedByName:"" } : null);
+    }catch(e){
+      console.error("[duties] drop failed:",e);
+      showToast("⚠️ Couldn't drop that one. Check your connection and try again.");
+    }
   };
   const doInitDeckHands = async () => {
     if(!deckHandsLoaded || !tripLoaded) return; // we can't tell which slots exist yet, or which days they are for
@@ -2873,9 +2949,8 @@ export default function App(){
 
   // Deposit flag — engine room only, read-only for users
   const doSetDeposit = async (userId, value) => {
-    const userDoc = users[userId];
-    if(!userDoc) return;
-    await fsSet("users", userId, {...userDoc, deposit: value});
+    if(!users[userId]) return;
+    await fsUpdate("users", userId, {deposit: value});
     showToast(value ? "💰 Deposit marked received!" : "Deposit cleared.");
   };
 
@@ -2990,16 +3065,15 @@ export default function App(){
 
   // Crew rank — engine room override (users can also set their own in Personal Log)
   const doSetRank = async (userId, rank) => {
-    const userDoc = users[userId];
-    if(!userDoc) return;
-    await fsSet("users", userId, {...userDoc, crewRank: rank});
+    if(!users[userId]) return;
+    await fsUpdate("users", userId, {crewRank: rank});
     showToast(say("Rank updated to {rank}!",{rank:say(rank)}));
   };
 
   if(authUser===undefined) return <><Backdrop/><Spinner label={say("Firing up the engines…")}/></>;
 
   const ctx={authUser,profile,users,games,food,supplies,voyageMenu,deckHands,receipts,itinerary,view,setView,showToast,menuOpen,setMenuOpen,viewSection,
-    doLogin,doLogout,doRegister,doUpdateProfile,doLogGamePlayed,doRemoveGamePlayed,
+    doLogin,doLogout,doRegister,doCreateProfile,loadErrors,doUpdateProfile,doLogGamePlayed,doRemoveGamePlayed,
     doSaveGame,doDelGame,doToggleLike,
     doSaveFood,doDelFood,doSaveSupply,doDelSupply,
     doSaveMenuItem,doDelMenuItem,doClaimSlot,doUnclaimSlot,doInitDeckHands,
@@ -3011,6 +3085,7 @@ export default function App(){
     <Backdrop/>
     {!authUser&&(view==="login"||view==="register")&&<AuthScreen ctx={ctx} mode={view}/>}
     {authUser&&view==="verify-email"&&<VerifyEmailScreen ctx={ctx}/>}
+    {authUser&&signInFailed&&<SignInProblem onSignOut={doLogout}/>}
     {authUser&&view==="setup"&&<SetupScreen ctx={ctx}/>}
     {authUser&&profile&&!["login","register","setup","verify-email"].includes(view)&&<Shell ctx={ctx}/>}
     {toast&&<Toast msg={toast} onDone={()=>setToast(null)}/>}
@@ -3224,13 +3299,33 @@ function AuthScreen({ctx,mode}){
   </div>;
 }
 
+// Signed in, but the profile couldn't be read: say so, rather than leave an empty page
+function SignInProblem({onSignOut}){
+  return <div style={{minHeight:"100vh",display:"flex",alignItems:"center",justifyContent:"center",padding:16,position:"relative",zIndex:1}}>
+    <Card style={{background:T.bgMid,border:`1px solid ${T.border2}`,maxWidth:400,textAlign:"center"}}>
+      <p role="alert" style={{fontSize:14,color:T.text,lineHeight:1.6,marginBottom:16}}>⚠️ Couldn't load your profile. Check your connection and try again.</p>
+      <div style={{display:"flex",gap:8,justifyContent:"center"}}>
+        <Btn onClick={()=>window.location.reload()}>Try again</Btn>
+        <Btn variant="ghost" onClick={onSignOut}>Sign out</Btn>
+      </div>
+    </Card>
+  </div>;
+}
+
 // ── Setup Screen ──────────────────────────────────────────────────────────────
 function SetupScreen({ctx}){
   const [name,setName]=useState(ctx.authUser?.displayName||"");
   const [diet,setDiet]=useState([]); const [pic,setPic]=useState("");
   const [loading,setLoading]=useState(false);
   const {pickImage,imgErr,Input:ImgInput}=useImageUpload();
-  const save=async()=>{if(!name.trim())return;setLoading(true);await ctx.doRegister(ctx.authUser.email,"",name.trim(),diet,pic);setLoading(false);};
+  const [failed,setFailed]=useState(false);
+  const save=async()=>{
+    if(!name.trim()) return;
+    setLoading(true); setFailed(false);
+    try{ await ctx.doCreateProfile(name.trim(),diet,pic); }
+    catch(e){ console.error("[setup] save failed:",e); setFailed(true); }
+    setLoading(false);
+  };
   return <div style={{minHeight:"100vh",display:"flex",alignItems:"center",justifyContent:"center",padding:16,position:"relative",zIndex:1}}>
     <div className="cc-fade" style={{width:"100%",maxWidth:400}}>
       <div style={{textAlign:"center",marginBottom:22}}><GearLogo size={52}/><h2 style={{fontFamily:"'Cinzel',serif",color:T.amber,margin:"10px 0 4px"}}>Set Up Your Profile</h2></div>
@@ -3249,6 +3344,7 @@ function SetupScreen({ctx}){
             <DietPills selected={diet} onToggle={d=>setDiet(p=>p.includes(d)?p.filter(x=>x!==d):[...p,d])}/>
           </div>
           <Btn onClick={save} disabled={loading||!name.trim()} style={{width:"100%"}}>{loading?"Saving…":`${G.spark} ${say("Set Sail")}`}</Btn>
+          {failed&&<div role="alert" style={{fontSize:12,color:T.danger}}>⚠️ Couldn't save your profile. Check your connection and try again.</div>}
         </div>
       </Card>
     </div>
@@ -3441,6 +3537,9 @@ function Shell({ctx}){
     <CrewAssistant ctx={ctx}/>
     <VictoryBanner outcome={ctx.teamOutcome} story={storyOf(ctx.trip)}/>
     <main ref={mainRef} tabIndex={-1} style={{flex:1,maxWidth:960,margin:"0 auto",width:"100%",padding:"24px 16px",outline:"none"}}>
+      {ctx.loadErrors?.length>0&&<div role="alert" style={{marginBottom:16,padding:"10px 14px",borderRadius:6,background:T.dangerBg,border:`1px solid ${T.danger}55`,color:T.danger,fontSize:13,lineHeight:1.5}}>
+        ⚠️ Some information couldn't be loaded ({ctx.loadErrors.map(n=>COLLECTION_LABELS[n]||n).join(", ")}), so what you see may be incomplete. Reload to try again; if it keeps happening, tell an admin.
+      </div>}
       {view==="dashboard"  &&<Dashboard ctx={ctx}/>}
       {view==="itinerary"  &&<Itinerary ctx={ctx}/>}
       {view==="games"      &&<GameChest ctx={ctx}/>}
@@ -3773,7 +3872,7 @@ export function Dashboard({ctx}){
         </div>
         {/* Crew avatar strip — show up to 5 */}
         <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:12}}>
-          {uList.slice(0,5).map((u,i)=>{
+          {uList.slice(0,5).map(u=>{
             const rank=u.crewRank||"Enlisted";
             const rc=CREW_RANKS[rank]||CREW_RANKS["Enlisted"];
             return <div key={u.id} style={{display:"flex",flexDirection:"column",alignItems:"center",gap:4}}>
@@ -3820,8 +3919,91 @@ export function IconBtn({onClick,title,children,active,activeColor,disabled,dang
 // Who may edit or remove something that has an owner (game, game request, provision, gear, dish, receipt): its owner, or an admin.
 export const canManage = (item, uid, isAdmin) => !!(isAdmin || (uid && item?.ownerId === uid));
 
+// Cargo Hold → From Past Trips: pick games you brought before and add them to this trip
+function PastGames({ctx,onClose}){
+  const {games,users,authUser,doSaveGame,showToast}=ctx;
+  const me=authUser?.uid;
+  const tripId=normalizeTrip(ctx.trip).id;
+  const [past,setPast]=useState(null); // null while loading, false if it couldn't be read
+  const [attempt,setAttempt]=useState(0);
+  const [picked,setPicked]=useState({});
+  const [busy,setBusy]=useState(false);
+
+  useEffect(()=>{
+    let wanted=true;
+    fetchMyPastGames(me,tripId).then(
+      list=>{ if(wanted) setPast(list); },
+      e=>{ console.error("[games] past trips:",e); if(wanted) setPast(false); });
+    return ()=>{ wanted=false; };
+  },[me,tripId,attempt]);
+
+  const here=Object.values(games).filter(g=>!g.isRequest);
+  const mineAlready=new Set(here.filter(g=>g.ownerId===me).map(g=>gameKey(g.name)));
+  const alsoBringing=key=>users[here.find(g=>g.ownerId!==me && gameKey(g.name)===key)?.ownerId]?.name?.split(" ")[0];
+  const open=(past||[]).filter(p=>!mineAlready.has(p.key));
+  const chosen=open.filter(p=>picked[p.key]);
+  const allChosen=open.length>0 && chosen.length===open.length;
+
+  const copy=async()=>{
+    setBusy(true);
+    try{
+      await Promise.all(chosen.map(p=>doSaveGame(pastGameCopy(p.game,me,uid()))));
+      showToast(chosen.length===1 ? say("Game loaded into the hold! 🎲") : say("{count} games loaded into the hold! 🎲",{count:chosen.length}));
+      setPicked({});
+    }catch(e){
+      console.error("[games] copy failed:",e);
+      showToast("⚠️ Couldn't copy those games. Check your connection and try again.");
+    }
+    setBusy(false);
+  };
+
+  const note={fontSize:12,color:T.muted,margin:"0 0 12px"};
+  return <Card style={{marginBottom:20,border:`2.5px solid ${T.amber}88`,background:T.bgMid}}>
+    <h3 style={{fontFamily:"'Cinzel',serif",fontSize:13,color:T.amber,marginBottom:8,letterSpacing:".04em"}}>
+      <i className="ti ti-history"/> Games from past trips
+    </h3>
+    {past===null&&<p style={note}>Looking through past trips…</p>}
+    {past===false&&<div>
+      <p style={{...note,color:T.danger}}>⚠️ Couldn't load your games from past trips. Check your connection; if it keeps happening, ask an admin.</p>
+      <Btn size="sm" variant="ghost" onClick={()=>{setPast(null);setAttempt(n=>n+1);}} style={{marginBottom:12}}>Try again</Btn>
+    </div>}
+    {past&&past.length===0&&<p style={note}>You haven't added any games on a past trip yet.</p>}
+    {past&&past.length>0&&<>
+      <p style={note}>Games you added before. Tick the ones you're bringing this time.</p>
+      <div style={{display:"flex",flexDirection:"column",gap:5,maxHeight:320,overflowY:"auto",marginBottom:12}}>
+        {past.map(({key,game,tripName})=>{
+          const added=mineAlready.has(key);
+          const players=game.minPlayers?(game.maxPlayers&&game.maxPlayers!==game.minPlayers?`${game.minPlayers}–${game.maxPlayers}`:game.minPlayers)+" players":"";
+          const other=!added&&alsoBringing(key);
+          return <label key={key} style={{display:"flex",alignItems:"center",gap:10,padding:"8px 10px",borderRadius:6,
+            border:`1.5px solid ${picked[key]&&!added?T.amber:T.border}`,background:T.surface,cursor:added?"default":"pointer",opacity:added?.6:1}}>
+            <input type="checkbox" checked={added||!!picked[key]} disabled={added||busy}
+              onChange={e=>setPicked(p=>({...p,[key]:e.target.checked}))}/>
+            <span style={{flex:1,minWidth:0}}>
+              <span style={{display:"block",fontSize:13,fontWeight:700,color:T.text}}>{game.name}</span>
+              <span style={{display:"block",fontSize:11,color:T.hint}}>{[game.category,players,tripName].filter(Boolean).join(" · ")}</span>
+            </span>
+            {added&&<span style={{fontSize:11,color:T.steam}}>{say("Already in the hold")}</span>}
+            {other&&<span style={{fontSize:11,color:T.muted}}>{other} is bringing it too</span>}
+          </label>;
+        })}
+      </div>
+    </>}
+    <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+      <Btn variant="ghost" size="sm" onClick={onClose}>Close</Btn>
+      {open.length>1&&<Btn variant="ghost" size="sm" disabled={busy}
+        onClick={()=>setPicked(allChosen?{}:Object.fromEntries(open.map(p=>[p.key,true])))}>
+        {allChosen?"Clear all":"Select all"}
+      </Btn>}
+      {open.length>0&&<Btn size="sm" onClick={copy} disabled={busy||chosen.length===0}>
+        {busy?"Copying…":`${say("Load into Hold")} (${chosen.length})`}
+      </Btn>}
+    </div>
+  </Card>;
+}
+
 export function GameChest({ctx}){
-  const {games,users,authUser,profile,food,doSaveGame,doDelGame,doToggleLike,doLogGamePlayed,doRemoveGamePlayed,showToast,isAdmin}=ctx;
+  const {games,users,authUser,profile,doSaveGame,doDelGame,doToggleLike,doLogGamePlayed,doRemoveGamePlayed,showToast,isAdmin}=ctx;
   const [showAdd,setShowAdd]     = useState(false);
   const [showReq,setShowReq]     = useState(false);
   const [editGame,setEditGame]   = useState(null);
@@ -3833,6 +4015,7 @@ export function GameChest({ctx}){
   const [search,setSearch]       = useState("");
   const [sortBy,setSortBy]       = useState("category"); // name | votes | category
   const [showAI,setShowAI]       = useState(false);
+  const [showPast,setShowPast]   = useState(false);
 
   const gList = Object.values(games);
 
@@ -3842,6 +4025,10 @@ export function GameChest({ctx}){
 
   const bggUrl = name => name ? `https://boardgamegeek.com/search/boardgame?q=${encodeURIComponent(name)}` : "";
   const [lookingUp, setLookingUp] = useState(false);
+  const [saving, setSaving] = useState(false);
+  // A lookup takes seconds; `n` moves on whenever the form does, so a late answer can't land on a different game
+  const lookup = useRef({ n:0, pending:null });
+  const dropLookup = () => { lookup.current.n++; lookup.current.pending=null; setLookingUp(false); };
   const [bggCandidates, setBggCandidates] = useState([]); // close BGG titles offered when there is no exact match
   const [openRows, setOpenRows] = useState({}); // expanded game rows, keyed by game id
   const addFormRef = useRef(null);
@@ -3849,47 +4036,50 @@ export function GameChest({ctx}){
 
   // On name blur — auto-lookup BGG to get exact URL + description + player counts
   // Fill the add-game form from a lookup result. Never overwrites player counts the user already typed.
-  const applyBggToForm = (bggData) => {
+  const fillFromBgg = (f, bggData) => {
     const autoDesc = decodeHtml(decodeHtml(bggData.description||"")).slice(0,200);
+    const resolvedMinP = f.minP || bggData.minPlayers;
+    const resolvedMaxP = f.maxP || bggData.maxPlayers;
+    return {...f,
+      name:          (bggData.source==="index" ? bggData.name : cleanGameName(bggData.name)) || f.name,
+      bggUrlOverride: bggData.bggUrl,
+      minP:          resolvedMinP,
+      maxP:          resolvedMaxP,
+      desc:          autoDesc || f.desc,
+      category:      f.category || detectCategory(bggData.weight, resolvedMinP, resolvedMaxP),
+    };
+  };
+  const applyBggToForm = (bggData) => {
     console.log("[autoBGG] name:", bggData.name, "| weight:", bggData.weight, "| url:", bggData.bggUrl);
     // Resolve player counts from the latest form state (not the render this lookup started in)
-    setForm(f=>{
-      const resolvedMinP = f.minP || bggData.minPlayers;
-      const resolvedMaxP = f.maxP || bggData.maxPlayers;
-      return {...f,
-        name:          (bggData.source==="index" ? bggData.name : cleanGameName(bggData.name)) || f.name,
-        bggUrlOverride: bggData.bggUrl,
-        minP:          resolvedMinP,
-        maxP:          resolvedMaxP,
-        desc:          autoDesc || f.desc,
-        category:      f.category || detectCategory(bggData.weight, resolvedMinP, resolvedMaxP),
-      };
-    });
+    setForm(f=>fillFromBgg(f, bggData));
     setBggCandidates(bggData.candidates || []);
     showToast(bggData.source==="search" && bggData.candidates?.length
       ? `⚠️ No exact BGG match for "${bggData.name}" — pick a suggestion below`
       : `✓ BGG: ${bggData.name} (${bggData.rating}/10)`);
   };
 
+  const runLookup = async (name, known) => {
+    const n = ++lookup.current.n;
+    setLookingUp(true);
+    const pending = lookupBGG(name, known).catch(()=>null);
+    lookup.current.pending = pending;
+    const bggData = await pending;
+    if(n!==lookup.current.n) return; // the form has moved on
+    lookup.current.pending = null;
+    setLookingUp(false);
+    if(bggData) applyBggToForm(bggData);
+  };
+
   const autoBGG = async (name) => {
     if(!name.trim() || form.bggUrlOverride) return; // skip if already have exact URL
-    setLookingUp(true);
-    try {
-      const bggData = await lookupBGG(name.trim());
-      if(bggData) applyBggToForm(bggData);
-    } catch(e){ /* silent */ }
-    setLookingUp(false);
+    await runLookup(name.trim());
   };
 
   // The user picked one of the suggested BGG titles
   const pickBggCandidate = async (candidate) => {
     setBggCandidates([]);
-    setLookingUp(true);
-    try {
-      const bggData = await lookupBGG(candidate.name, candidate);
-      if(bggData) applyBggToForm(bggData);
-    } catch(e){ /* silent */ }
-    setLookingUp(false);
+    await runLookup(candidate.name, candidate);
   };
 
   // Decode HTML entities helper (also used in autoBGG)
@@ -3907,11 +4097,14 @@ export function GameChest({ctx}){
   // Scan a box photo with Gemini vision → extract game name, player count, BGG data
   const scanGamePhoto = async (dataUrl) => {
     setScanning(true); setScanErr("");
+    const n = ++lookup.current.n;
+    const movedOn = () => n!==lookup.current.n;
     try {
       const text = await geminiVision(dataUrl,
         "Look at this image carefully. Is this a board game box or packaging? If YES, extract: 1) The exact game name printed on the box. 2) Minimum players. 3) Maximum players. Reply in EXACTLY this format with nothing else:\nIF it is a board game box: NAME: <game name> MINP: <number> MAXP: <number>\nIF it is NOT a board game box (e.g. food, person, scenery, other product): NOT_A_GAME\nDo not guess or hallucinate. Only reply NOT_A_GAME or the exact format above.",
         "Scan failed");
       console.log("[Game scan]", text);
+      if(movedOn()){ setScanning(false); return; }
 
       // Check if Gemini says it's not a game
       if(text.trim().toUpperCase().includes("NOT_A_GAME")){
@@ -3936,6 +4129,7 @@ export function GameChest({ctx}){
       // Now look up BGG for the exact URL and confirm details
       showToast("📸 Game identified! Looking up BGG details…");
       const bggData = await lookupBGG(gameName);
+      if(movedOn()){ setScanning(false); return; }
       setBggCandidates(bggData?.candidates || []);
       if(bggData){
         const cleanBggName = bggData.source==="index" ? bggData.name : cleanGameName(bggData.name || gameName);
@@ -3968,28 +4162,44 @@ export function GameChest({ctx}){
     setScanning(false);
   };
 
-  const openAdd  = () => { setBggCandidates([]); setForm({name:"",minP:"",maxP:"",category:"",bggUrlOverride:"",desc:""}); setEditGame(null); setShowAdd(true); setShowReq(false); setScanErr(""); };
+  const openAdd  = () => { dropLookup(); setBggCandidates([]); setForm({name:"",minP:"",maxP:"",category:"",bggUrlOverride:"",desc:""}); setEditGame(null); setShowAdd(true); setShowReq(false); setShowPast(false); setScanErr(""); };
   const openEdit = g => {
+    dropLookup();
     setForm({name:g.name,minP:g.minPlayers||"",maxP:g.maxPlayers||"",category:g.category||"",bggUrlOverride:g.bggUrl||"",desc:g.description||""});
-    setBggCandidates([]); setEditGame(g); setShowAdd(true); setShowReq(false); setScanErr("");
+    setBggCandidates([]); setEditGame(g); setShowAdd(true); setShowReq(false); setShowPast(false); setScanErr("");
     setTimeout(()=>{
       addFormRef.current?.scrollIntoView({behavior:"smooth",block:"start"});
       setTimeout(()=>nameInputRef.current?.focus(),150);
     },50);
   };
-  const closeAll = () => { setShowAdd(false); setShowReq(false); setEditGame(null); setReqName(""); setReqNote(""); };
+  const closeAll = () => { dropLookup(); setShowAdd(false); setShowReq(false); setEditGame(null); setReqName(""); setReqNote(""); };
 
   const save = async () => {
-    if(!form.name.trim()) return;
-    const gameData = {name:form.name.trim(),bggUrl:form.bggUrlOverride||bggUrl(form.name.trim()),minPlayers:form.minP,maxPlayers:form.maxP,category:form.category,description:form.desc?.trim()||''};
-    if(editGame){
-      await doSaveGame({...editGame,...gameData});
-      showToast("Game updated! ✏️");
-    } else {
-      await doSaveGame({id:uid(),...gameData,ownerId:authUser.uid,likes:[],isRequest:false});
-      showToast(say("Game loaded into the hold! 🎲"));
-    }
-    closeAll();
+    if(!form.name.trim() || saving) return;
+    setSaving(true);
+    try{
+      let latest = form;
+      const waiting = lookup.current.pending;
+      if(waiting){ // saved before the lookup came back: wait for it, so the game keeps its real BGG link
+        dropLookup();
+        const mine = lookup.current.n;
+        const found = await Promise.race([waiting, new Promise(r=>setTimeout(()=>r(null), 8000))]);
+        if(mine!==lookup.current.n) return; // cancelled or edited while waiting
+        if(found && !form.bggUrlOverride) latest = fillFromBgg(form, found);
+      }
+      const gameData = {name:latest.name.trim(),bggUrl:latest.bggUrlOverride||bggUrl(latest.name.trim()),minPlayers:latest.minP,maxPlayers:latest.maxP,category:latest.category,description:latest.desc?.trim()||''};
+      if(editGame){
+        await doSaveGame({...editGame,...gameData});
+        showToast("Game updated! ✏️");
+      } else {
+        await doSaveGame({id:uid(),...gameData,ownerId:authUser.uid,likes:[],isRequest:false});
+        showToast(say("Game loaded into the hold! 🎲"));
+      }
+      closeAll();
+    }catch(e){
+      console.error("[games] save failed:",e);
+      showToast("⚠️ Couldn't save that game. Check your connection and try again.");
+    }finally{ setSaving(false); }
   };
 
   const saveRequest = async () => {
@@ -4015,8 +4225,9 @@ export function GameChest({ctx}){
       <SectionTitle sub={`${realGames.length} game${realGames.length!==1?"s":""} · ${requests.length} requested`}>{say("Cargo Hold")}</SectionTitle>
       <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
         <Btn onClick={openAdd}  size="sm"><i className="ti ti-plus"/> {say("Load Cargo")}</Btn>
-        <Btn onClick={()=>{setShowReq(!showReq);setShowAdd(false);}} variant="ghost" size="sm"><i className="ti ti-message-plus"/> Request Game</Btn>
-        <Btn onClick={()=>{setShowAI(!showAI);setShowAdd(false);setShowReq(false);}} variant="ghost" size="sm" style={{borderColor:showAI?T.amber:undefined,color:showAI?T.amber:T.text}}>🤖 Recommend</Btn>
+        <Btn onClick={()=>{setShowPast(!showPast);setShowAdd(false);setShowReq(false);setShowAI(false);}} variant="ghost" size="sm" style={{borderColor:showPast?T.amber:undefined,color:showPast?T.amber:T.text}}><i className="ti ti-history"/> From Past Trips</Btn>
+        <Btn onClick={()=>{setShowReq(!showReq);setShowAdd(false);setShowPast(false);}} variant="ghost" size="sm"><i className="ti ti-message-plus"/> Request Game</Btn>
+        <Btn onClick={()=>{setShowAI(!showAI);setShowAdd(false);setShowReq(false);setShowPast(false);}} variant="ghost" size="sm" style={{borderColor:showAI?T.amber:undefined,color:showAI?T.amber:T.text}}>🤖 Recommend</Btn>
       </div>
     </div>
 
@@ -4072,7 +4283,7 @@ export function GameChest({ctx}){
           <Inp label={lookingUp?"Game name * (looking up BGG…)":"Game name *"} placeholder="e.g. Wingspan"
             value={form.name}
             inputRef={nameInputRef}
-            onChange={e=>{setBggCandidates([]);setForm(f=>({...f,name:e.target.value,bggUrlOverride:"",desc:""}));}}
+            onChange={e=>{dropLookup();setBggCandidates([]);setForm(f=>({...f,name:e.target.value,bggUrlOverride:"",desc:""}));}}
             onBlur={e=>autoBGG(e.target.value)}
           />
           {lookingUp&&<div style={{position:"absolute",right:10,top:"50%",transform:"translateY(-50%)",
@@ -4128,10 +4339,12 @@ export function GameChest({ctx}){
         </div>
       </div>
       <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
-        <Btn variant="ghost" onClick={closeAll} size="sm">Cancel</Btn>
-        <Btn onClick={save} disabled={!form.name.trim()} size="sm">{editGame?"Save Changes":say("Load into Hold")}</Btn>
+        <Btn variant="ghost" onClick={closeAll} onMouseDown={e=>e.preventDefault()} size="sm">Cancel</Btn>
+        <Btn onClick={save} disabled={!form.name.trim()||saving} size="sm">{saving?"Saving…":editGame?"Save Changes":say("Load into Hold")}</Btn>
       </div>
     </Card>}
+
+    {showPast&&<PastGames ctx={ctx} onClose={()=>setShowPast(false)}/>}
 
     {/* Request form */}
     {showReq&&<Card style={{marginBottom:20,border:`2.5px solid ${T.copper}88`,background:T.bgMid}}>
@@ -4156,7 +4369,7 @@ export function GameChest({ctx}){
     </Card>}
 
     {/* AI Game Recommender */}
-    {showAI&&<GameRecommender games={realGames} users={users} profile={profile} food={food} trip={ctx.trip}/>}
+    {showAI&&<GameRecommender games={realGames} users={users} trip={ctx.trip}/>}
 
     {/* Search + Sort + Filter bar */}
     <Card style={{marginBottom:18,padding:"12px 14px",background:T.bgMid}}>
@@ -4756,7 +4969,7 @@ function VoyageMenu({voyageMenu,users,authUser,doSaveMenuItem,doDelMenuItem,isAd
 
 // ── Personal Log ─────────────────────────────────────────────────────────────
 export function CaptainsLog({ctx}){
-  const {profile,authUser,games,users,food,supplies,deckHands,doUpdateProfile,doLogout,notifPerm,notifSupported,requestPermission,doLogGamePlayed,doRemoveGamePlayed,showToast}=ctx;
+  const {profile,authUser,games,food,supplies,deckHands,doUpdateProfile,doLogout,notifPerm,notifSupported,requestPermission,doLogGamePlayed,doRemoveGamePlayed,showToast}=ctx;
   const [name,setName]=useState(profile?.name||"");
   const [diet,setDiet]=useState(profile?.dietary||[]);
   const [rank,setRank]=useState(profile?.crewRank||"Enlisted");
@@ -4773,9 +4986,13 @@ export function CaptainsLog({ctx}){
   const mySupplies = Object.values(supplies||{}).filter(s=>s.ownerId===uid);
   const mySlots    = Object.values(deckHands||{}).filter(s=>s.claimedBy===uid);
 
+  // what the form started with: only fields changed since then are written
+  const started=useRef({name:profile?.name||"",dietary:profile?.dietary||[],picture:profile?.picture||"",crewRank:profile?.crewRank||"Enlisted"});
   const save=async()=>{
     setSaving(true);
-    await doUpdateProfile({...profile,name:name.trim()||profile.name,dietary:diet,picture:pic,crewRank:rank});
+    const now={name:name.trim()||profile.name,dietary:diet,picture:pic,crewRank:rank};
+    const patch=Object.fromEntries(Object.entries(now).filter(([k,v])=>JSON.stringify(v)!==JSON.stringify(started.current[k])));
+    if(await doUpdateProfile(patch)!==false) started.current=now;
     setSaving(false);
   };
 
@@ -5161,17 +5378,20 @@ export function DeckHands({ctx}){
   const days = tripDays(ctx.trip);
   const [initialised,setInitialised]=useState(false);
   const [initing,setIniting]=useState(false);
+  const [initFailed,setInitFailed]=useState(false);
   const [activeDay,setActiveDay]=useState(null);
 
   // Set up the default slots only when the server has said there are none. Before its first reply the list is just the empty
   // starting value, and "setting up" then would overwrite everyone's sign-ups.
   useEffect(()=>{
     if(!loaded) return;
-    if(!initialised&&Object.keys(deckHands).length===0&&!initing){
+    if(!initialised&&Object.keys(deckHands).length===0&&!initing&&!initFailed){
       setIniting(true);
-      doInitDeckHands().then(()=>{ setInitialised(true); setIniting(false); });
+      doInitDeckHands().then(
+        ()=>{ setInitialised(true); setIniting(false); },
+        e=>{ console.error("[duties] setup failed:",e); setInitFailed(true); setIniting(false); });
     } else if(Object.keys(deckHands).length>0) setInitialised(true);
-  },[deckHands,loaded]);
+  },[deckHands,loaded,initFailed]);
 
   // Arriving from a link to a section (the Bridge's Crew and Open Duties cards): scroll to it once the page has rendered
   useEffect(()=>{
@@ -5194,6 +5414,11 @@ export function DeckHands({ctx}){
 
   if(!loaded) return <div className="cc-fade"><SectionTitle>{say("Deck Hands")}</SectionTitle><Spinner label={say("Loading the roster…")}/></div>;
   if(initing) return <div className="cc-fade"><SectionTitle>{say("Deck Hands")}</SectionTitle><Spinner label={say("Preparing the roster…")}/></div>;
+
+  if(initFailed&&Object.keys(deckHands).length===0) return <div className="cc-fade"><SectionTitle>{say("Deck Hands")}</SectionTitle>
+    <p role="alert" style={{fontSize:13,color:T.danger,marginBottom:12}}>⚠️ Couldn't set up the sign-up list. Check your connection and try again.</p>
+    <Btn size="sm" onClick={()=>setInitFailed(false)}>Try again</Btn>
+  </div>;
 
   const uList = Object.values(users);
 
@@ -5341,7 +5566,7 @@ function DeckSection({title,color,slots,authUser,profile,users,onClaim,onUnclaim
           </div>}
         </div>;
       })}
-      {slots.length===0&&<div style={{textAlign:"center",padding:"20px 0",color:T.hint,fontSize:13,fontFamily:"'Cinzel',serif"}}>{say("Loading roster…")}</div>}
+      {slots.length===0&&<div style={{textAlign:"center",padding:"20px 0",color:T.hint,fontSize:13,fontFamily:"'Cinzel',serif"}}>{say("No duties here.")}</div>}
     </div>
   </Card>;
 }
@@ -5357,6 +5582,8 @@ export function Manifest({ctx}){
   const [aiScanned,  setAiScanned]  = useState(false); // flag when AI filled the amount
   const fileRef   = useRef();
   const cameraRef = useRef();
+  const typed = useRef({desc:"",amount:""}); // what is in the boxes now, including anything typed during a scan
+  useEffect(()=>{ typed.current={desc,amount}; },[desc,amount]);
 
   const receiptList = Object.values(receipts).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
 
@@ -5389,14 +5616,14 @@ export function Manifest({ctx}){
         const parsed = parseFloat(amountMatch[1].replace(",",""));
         if(!isNaN(parsed)){
           const amtStr = parsed.toFixed(2);
-          setAmount(amtStr);
+          setAmount(cur=>cur.trim()?cur:amtStr); // the scan only fills what was left blank
           setAiScanned(true);
           result = { amount: amtStr };
         }
       }
       if(descMatch?.[1]){
         const d = descMatch[1].trim();
-        if(!desc.trim()) setDesc(d);
+        setDesc(cur=>cur.trim()?cur:d);
         result = { ...(result||{}), desc: d };
       }
     } catch(e){
@@ -5407,36 +5634,47 @@ export function Manifest({ctx}){
   };
 
   const handleFile = e => {
-    const f = e.target.files[0]; if(!f) return;
+    const input = e.target;
+    const f = input.files[0]; if(!f) return;
+    input.value=""; // so the same photo can be chosen again
     // Size checked after compression — reject only truly massive files (> 10 MB raw)
     if(f.size > 10 * 1024 * 1024){
       setImgErr(`Image too large (${(f.size/1024/1024).toFixed(1)} MB). Max 10 MB.`);
-      fileRef.current.value=""; return;
+      return;
     }
     setImgErr("");
+    const replacing = editReceipt;
     const reader = new FileReader();
     reader.onload = async ev => {
       setUploading(true);
-      // Compress before scanning/saving — reduces 3-8 MB phone photos to ~200 KB
-      const dataUrl = await compressImage(ev.target.result).catch(()=>ev.target.result);
+      try{
+        // Compress before scanning/saving — reduces 3-8 MB phone photos to ~200 KB
+        const dataUrl = await compressImage(ev.target.result).catch(()=>ev.target.result);
+        if(dataUrl.length > MAX_RECEIPT_CHARS){ setImgErr("Couldn't shrink that photo enough. Try a smaller one."); return; }
 
-      // Scan with AI — returns extracted values directly so we don't rely on stale state
-      const aiResult = await scanReceiptWithAI(dataUrl);
-      const finalAmount = aiResult?.amount || amount.trim();
-      const finalDesc   = aiResult?.desc   || desc.trim() || "Receipt";
-
-      await doSaveReceipt({
-        id: uid(),
-        image: dataUrl,
-        desc: finalDesc,
-        amount: finalAmount,
-        ownerId: authUser.uid,
-        ownerName: profile?.name || say("Crew"),
-        createdAt: Date.now(),
-      });
-      setDesc(""); setAmount(""); setAiScanned(false);
-      fileRef.current.value = "";
-      setUploading(false);
+        if(replacing){ // a new photo for the same receipt: never a second entry
+          await doSaveReceipt({...replacing, image:dataUrl, desc:typed.current.desc.trim()||replacing.desc,
+            amount:typed.current.amount||replacing.amount, updatedAt:Date.now()});
+          showToast("Receipt photo replaced! ✏️");
+          cancelEdit();
+          return;
+        }
+        // Scan with AI — returns extracted values directly so we don't rely on stale state
+        const aiResult = await scanReceiptWithAI(dataUrl);
+        await doSaveReceipt({
+          id: uid(),
+          image: dataUrl,
+          desc: typed.current.desc.trim() || aiResult?.desc || "Receipt",
+          amount: typed.current.amount.trim() || aiResult?.amount || "",
+          ownerId: authUser.uid,
+          ownerName: profile?.name || say("Crew"),
+          createdAt: Date.now(),
+        });
+        setDesc(""); setAmount(""); setAiScanned(false);
+      }catch(err){
+        console.error("[receipt] save failed:",err);
+        setImgErr("Couldn't save that receipt. Check your connection and try again.");
+      }finally{ setUploading(false); }
     };
     reader.readAsDataURL(f);
   };
@@ -5518,9 +5756,14 @@ export function Manifest({ctx}){
         {imgErr&&<div style={{fontSize:12,color:T.danger,background:T.dangerBg,padding:"8px 12px",borderRadius:6,border:`1px solid ${T.danger}44`,marginBottom:10,lineHeight:1.4}}>{imgErr}</div>}
         {editReceipt&&<button
           onClick={async()=>{
-            await doSaveReceipt({...editReceipt,desc:desc.trim()||editReceipt.desc,amount:amount||editReceipt.amount,updatedAt:Date.now()});
-            showToast("Receipt updated! ✏️");
-            cancelEdit();
+            try{
+              await doSaveReceipt({...editReceipt,desc:desc.trim()||editReceipt.desc,amount:amount||editReceipt.amount,updatedAt:Date.now()});
+              showToast("Receipt updated! ✏️");
+              cancelEdit();
+            }catch(err){
+              console.error("[receipt] update failed:",err);
+              setImgErr("Couldn't save that receipt. Check your connection and try again.");
+            }
           }}
           style={{width:"100%",fontFamily:"'Cinzel',serif",fontSize:13,fontWeight:700,padding:"10px",
             borderRadius:6,border:`2px solid ${T.amber}`,background:T.amberSoft,color:T.amber,
@@ -5534,7 +5777,7 @@ export function Manifest({ctx}){
           Cancel Edit
         </button>}
         <div style={{fontSize:12,color:T.hint,fontStyle:"italic"}}>
-          💡 {editReceipt?"Update description/amount above, or tap 'Choose Image' to replace the photo.":"Upload a receipt photo and AI will extract the total. You can edit before saving."}
+          💡 {editReceipt?"Update description/amount above, or tap Camera or Library to replace the photo.":"Upload a receipt photo and AI will extract the total. You can edit before saving."}
         </div>
       </Card>
 
@@ -5649,7 +5892,7 @@ export function BggIndexManager({ctx}){
     try{
       const payload=bggIndexDoc(preview.index,{source:preview.fileName});
       await saveBggIndex(payload);
-      const {games,...meta}=payload;
+      const meta={...payload}; delete meta.games;
       setStatus({state:"ready",meta});
       setPreview(null);
       showToast(`📚 BGG index published — ${payload.count.toLocaleString()} games`);
@@ -7445,7 +7688,7 @@ function NotifyPanel({ctx}){
 }
 
 // ── Game Recommender (Gemini-powered) ─────────────────────────────────────────
-function GameRecommender({games, users, profile, food, trip}){
+function GameRecommender({games, users, trip}){
   const [playerCount, setPlayerCount] = useState("4");
   const [mood,        setMood]        = useState("");
   const [duration,    setDuration]    = useState("");
@@ -7747,6 +7990,16 @@ export function markAssistantPopupDone(){
   try { sessionStorage.setItem(ASSISTANT_POPUP_KEY,"1"); } catch { assistantPopupMemo = true; }
 }
 
+// The last few exchanges, leaving out the greeting and any question that only got an error back
+export function chatHistory(messages, exchanges=6){
+  const done=[];
+  messages.forEach((m,i)=>{
+    const reply=messages[i+1];
+    if(m.role==="user" && reply?.role==="model" && !reply.error) done.push([m,reply]);
+  });
+  return done.slice(-exchanges).flat().map(m=>({role:m.role, parts:[{text:m.text}]}));
+}
+
 export function CrewAssistant({ctx}){
   const {profile, authUser, users, games, food, supplies, voyageMenu, deckHands, receipts, itinerary, itinMeta} = ctx;
 
@@ -7891,7 +8144,7 @@ export function CrewAssistant({ctx}){
     if(rcList.length){
       const total=sumAmount(rcList);
       sections.push(`=== EXPENSES (total $${total.toFixed(2)}) ===`);
-      rcList.forEach(r=>sections.push(`$${r.amount} — ${r.description||"expense"} (${users[r.ownerId]?.name||"crew"})`));
+      rcList.forEach(r=>sections.push(`$${r.amount} — ${r.desc||r.description||"expense"} (${users[r.ownerId]?.name||"crew"})`));
     }
 
     sections.push(`=== CURRENT USER: ${profile?.name||say("Crew")} (${say(profile?.crewRank||"Enlisted")}) ===`);
@@ -7905,6 +8158,7 @@ export function CrewAssistant({ctx}){
     // App how-to instructions — guides users on how to use each section
     sections.push(fixed("=== APP INSTRUCTIONS (answer how-to questions from this section only) ==="));
     sections.push(fixed("ADD A GAME: Cargo Hold tab -> tap Load Cargo -> fill in name, category, player count -> Save. BGG URL auto-fills."));
+    sections.push(fixed("COPY GAMES FROM A PAST TRIP: Cargo Hold tab -> tap From Past Trips -> tick the games -> tap Load into Hold. Only games you added yourself on earlier trips are listed."));
     sections.push(fixed("REQUEST A GAME: Cargo Hold -> tap Request Game -> enter game name and note -> Save. Appears as a request until someone brings it."));
     sections.push(fixed("VOTE FOR A GAME: Cargo Hold -> tap the heart icon on any game card. Cannot vote for your own games."));
     sections.push(fixed("EDIT / DELETE A GAME: Cargo Hold -> tap the pencil (edit) or trash (delete) icon on your own game cards (admins can edit or remove anyone's)."));
@@ -7935,13 +8189,7 @@ export function CrewAssistant({ctx}){
     setMessages(m=>[...m, userMsg]);
     setLoading(true);
 
-    // Build clean history — skip welcome, strip any old [Firestore data] prefixes
-    const history = messages
-      .filter((_,i)=>i>0)
-      .map(m=>({
-        role: m.role,
-        parts:[{text: m.role==="user" ? m.text.replace(/^\[Current Firestore data:[\s\S]*?\]\n\nUser question: /,"") : m.text}]
-      }));
+    const history = chatHistory(messages);
 
     // Detect topic and inject only the relevant Firestore sections
 
@@ -8316,10 +8564,15 @@ function CostCalculator({ctx}){
 
   const save = async () => {
     setSaving(true);
-    await doSaveCostSettings({rental:rentalCost,swag:swagCost,
-      extraItems,splitMode,custom:customCount,guestMap,paymentsMap});
-    setSaving(false); setDirty(false);
-    showToast("Cost settings saved! 💰");
+    try{
+      await doSaveCostSettings({rental:rentalCost,swag:swagCost,
+        extraItems,splitMode,custom:customCount,guestMap,paymentsMap});
+      setDirty(false);
+      showToast("Cost settings saved! 💰");
+    }catch(e){
+      console.error("[costs] save failed:",e);
+      showToast("⚠️ Couldn't save the cost settings. Check your connection and try again.");
+    }finally{ setSaving(false); }
   };
 
   // Guest multiplier — must be defined before any calculations that use it
