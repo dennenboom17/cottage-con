@@ -97,9 +97,9 @@ input, select, textarea, button {
 }
 
 /* ── Fantasy look (set on <html> by dressPage; matches FANTASY_LOOK) ── */
-:root[data-look="fantasy"] body { background: #0E1712; color: #F3E9CF; }
-:root[data-look="fantasy"] { background: #0E1712; }
-:root[data-look="fantasy"] ::-webkit-scrollbar-track { background: #0E1712; }
-:root[data-look="fantasy"] ::-webkit-scrollbar-thumb { background: #344C38; }
-:root[data-look="fantasy"] ::-webkit-scrollbar-thumb:hover { background: #5C7350; }
-:root[data-look="fantasy"] :focus-visible { outline-color: #D9B45A; }
+:root[data-look="fantasy"] body { background: #0A1B13; color: #FFF5DA; }
+:root[data-look="fantasy"] { background: #0A1B13; }
+:root[data-look="fantasy"] ::-webkit-scrollbar-track { background: #0A1B13; }
+:root[data-look="fantasy"] ::-webkit-scrollbar-thumb { background: #2E6845; }
+:root[data-look="fantasy"] ::-webkit-scrollbar-thumb:hover { background: #B8923A; }
+:root[data-look="fantasy"] :focus-visible { outline-color: #FFC933; }

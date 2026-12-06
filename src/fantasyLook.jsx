@@ -1,27 +1,28 @@
-// The look of the fantasy theme: colours, icons and artwork. Deep forest green, parchment and antique gold.
+// The look of the fantasy theme: colours, icons and artwork. Emerald forest, bright royal gold, with sapphire, royal purple,
+// crimson and ember as the kingdom's other heraldic colours.
 // App.jsx swaps these in with applyLook() when the trip's theme is "fantasy"; the words are in fantasyStory.js.
 
 export const FANTASY_LOOK = {
   // every key of T in App.jsx must be here, or the steampunk colour would show through
   colors: {
-    bg:"#0E1712", bgMid:"#17241B", surface:"#1F3023", surface2:"#293D2D", surface3:"#344C38",
-    border:"#344C38", border2:"#5C7350", borderGlow:"#D9B45A",
-    text:"#F3E9CF", muted:"#D3C7A4", hint:"#A8A284",
-    amber:"#D9B45A", amberSoft:"#2A240F", amberGlow:"#F2D27A",
-    copper:"#D2955A", copperSoft:"#2A1C0E",
-    steam:"#AFD0A2", steamSoft:"#15291A", teal:"#74C4A8", tealSoft:"#0C2620", tealDim:"#8FC1D4",
-    danger:"#F49686", dangerBg:"#33181A",
-    ink:"#0E1712", mist:"#A8A284", mistSoft:"#1F3023", gold:"#D9B45A", goldSoft:"#2A240F",
-    navBg:"rgba(17,29,21,0.96)", menuBg:"rgba(17,29,21,0.98)", onAccent:"#1B2214", panel:"#121E16", panel2:"#25382A",
-    statSky:"#8FC1D4", statViolet:"#C3A6E8", statGold:"#F2D27A", statRuby:"#F08A7A", statLeaf:"#9FD58B",
-    statEmber:"#E8944E", statFlame:"#F2B25C",
+    bg:"#0A1B13", bgMid:"#12301F", surface:"#1A4029", surface2:"#235235", surface3:"#2E6845",
+    border:"#2E6845", border2:"#B8923A", borderGlow:"#FFC933",
+    text:"#FFF5DA", muted:"#EADBB0", hint:"#C2B88E",
+    amber:"#F5BE2B", amberSoft:"#33280A", amberGlow:"#FFDC70",
+    copper:"#EA8A3C", copperSoft:"#331A0A",
+    steam:"#7DB4FF", steamSoft:"#112548", teal:"#3EDDA3", tealSoft:"#082E22", tealDim:"#9EC6FF",
+    danger:"#FF7B6E", dangerBg:"#3D1519",
+    ink:"#0A1B13", mist:"#C2B88E", mistSoft:"#1A4029", gold:"#F5BE2B", goldSoft:"#33280A",
+    navBg:"rgba(10,27,19,0.96)", menuBg:"rgba(10,27,19,0.98)", onAccent:"#1E1704", panel:"#0E2218", panel2:"#2A5A3C",
+    statSky:"#7DB8FF", statViolet:"#C89BFF", statGold:"#FFD84D", statRuby:"#FF6B7A", statLeaf:"#6EE08A",
+    statEmber:"#FF9438", statFlame:"#FFC04A",
   },
   glyphs: { look:"fantasy", spark:"✨", mark:"✦", pack:"🎒", anchor:"🛡️", launch:"🐉", crew:"🧝", duty:"🧺", dossier:"✉️", board:"🔍" },
   // badges for the Crown (gold), the Covenant (green) and the Wayfarers (rust)
   factions: {
-    empire:      { color:"#F2C14E", bg:"#2A2108", border:"#8A6A16", icon:"👑", glow:"#F2C14E" },
-    rebellion:   { color:"#8FD49A", bg:"#12271A", border:"#2F6B3F", icon:"🌿", glow:"#8FD49A" },
-    independent: { color:"#EE9A6A", bg:"#2B170C", border:"#8A4520", icon:"🏮", glow:"#EE9A6A" },
+    empire:      { color:"#FFCB3D", bg:"#352807", border:"#B88A10", icon:"👑", glow:"#FFCB3D" },
+    rebellion:   { color:"#6EE08A", bg:"#0F2E1A", border:"#2F8A4A", icon:"🌿", glow:"#6EE08A" },
+    independent: { color:"#FF9A62", bg:"#38190A", border:"#B35520", icon:"🏮", glow:"#FF9A62" },
   },
   rankIcons: { "Officer":"👑", "Enlisted":"🗡️" },
   catIcons: { "Medium":"🛡️", "Heavy":"🐉" },
@@ -30,7 +31,7 @@ export const FANTASY_LOOK = {
     deckhands:"ti-sword", manifest:"ti-coin", engineroom:"ti-crown", profile:"ti-shield",
   },
   favicon: "/favicon-fantasy.svg",
-  themeColor: "#17241B",
+  themeColor: "#12301F",
 };
 
 const STARS = [[70,70],[160,34],[255,118],[340,52],[430,150],[520,30],[610,96],[705,44],[790,132],[870,66],[950,28],
@@ -42,12 +43,12 @@ const pine = (x, y, h, fill, key) => (
 );
 
 // A round tower with a pointed roof, a pennant and lit windows.
-const tower = (x, y, w, h, key) => (
+const tower = (x, y, w, h, key, flag = "#F5BE2B") => (
   <g key={key}>
-    <rect x={x-w/2} y={y-h} width={w} height={h} fill="#31473A"/>
-    <path d={`M${x-w*.72},${y-h} L${x},${y-h-w*1.5} L${x+w*.72},${y-h} Z`} fill="#6E4A33"/>
-    <path d={`M${x},${y-h-w*1.5} v-22 l22,7 l-22,7`} fill="#D9B45A" stroke="#D9B45A" strokeWidth="1.5"/>
-    {[.78,.5].map(f=><rect key={f} x={x-4} y={y-h*f} width="8" height="13" rx="4" fill="#F2D27A"/>)}
+    <rect x={x-w/2} y={y-h} width={w} height={h} fill="#3A5C48"/>
+    <path d={`M${x-w*.72},${y-h} L${x},${y-h-w*1.5} L${x+w*.72},${y-h} Z`} fill="#7B3FA0"/>
+    <path d={`M${x},${y-h-w*1.5} v-22 l22,7 l-22,7`} fill={flag} stroke={flag} strokeWidth="1.5"/>
+    {[.78,.5].map(f=><rect key={f} x={x-4} y={y-h*f} width="8" height="13" rx="4" fill="#FFDC70"/>)}
   </g>
 );
 
@@ -55,28 +56,29 @@ const tower = (x, y, w, h, key) => (
 export function FantasyBackdrop() {
   return (
     <div data-testid="backdrop-fantasy" aria-hidden="true" style={{position:"fixed",inset:0,zIndex:0,overflow:"hidden",pointerEvents:"none"}}>
-      <svg viewBox="0 0 1400 800" style={{width:"100%",height:"100%",opacity:.34}} preserveAspectRatio="xMidYMid slice">
+      <svg viewBox="0 0 1400 800" style={{width:"100%",height:"100%",opacity:.5}} preserveAspectRatio="xMidYMid slice">
         <defs>
           <linearGradient id="fbSky" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#0B1A26"/>
-            <stop offset="55%" stopColor="#16352C"/>
-            <stop offset="100%" stopColor="#0E1712"/>
+            <stop offset="0%" stopColor="#1B1148"/>
+            <stop offset="35%" stopColor="#2B1F63"/>
+            <stop offset="62%" stopColor="#1B4A3C"/>
+            <stop offset="100%" stopColor="#0A1B13"/>
           </linearGradient>
           <radialGradient id="fbMoon" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#F3E9CF" stopOpacity=".55"/>
-            <stop offset="100%" stopColor="#F3E9CF" stopOpacity="0"/>
+            <stop offset="0%" stopColor="#FFE9A8" stopOpacity=".7"/>
+            <stop offset="100%" stopColor="#FFE9A8" stopOpacity="0"/>
           </radialGradient>
         </defs>
         <rect width="1400" height="800" fill="url(#fbSky)"/>
-        {STARS.map(([x,y],i)=><circle key={i} cx={x} cy={y} r={i%3===0?2.2:1.3} fill="#F3E9CF" opacity={.45+(i%4)*.12}/>)}
+        {STARS.map(([x,y],i)=><circle key={i} cx={x} cy={y} r={i%3===0?2.2:1.3} fill={i%5===0?"#FFDC70":"#FFF5DA"} opacity={.55+(i%4)*.12}/>)}
 
         {/* moon */}
         <circle cx="1130" cy="130" r="130" fill="url(#fbMoon)"/>
-        <circle cx="1130" cy="130" r="54" fill="#F3E9CF"/>
-        <g fill="#D8CCA8"><circle cx="1112" cy="116" r="11"/><circle cx="1146" cy="146" r="7"/><circle cx="1148" cy="108" r="5"/></g>
+        <circle cx="1130" cy="130" r="54" fill="#FFF0C4"/>
+        <g fill="#E8D49A"><circle cx="1112" cy="116" r="11"/><circle cx="1146" cy="146" r="7"/><circle cx="1148" cy="108" r="5"/></g>
 
         {/* dragon */}
-        <g transform="translate(330,170) scale(1.25)" fill="#8FB58A">
+        <g transform="translate(330,170) scale(1.25)" fill="#E8654A">
           <path d="M0,0 C-14,-4 -22,-14 -36,-14 C-30,-8 -30,-4 -34,2 C-22,2 -14,8 -2,10 C18,16 34,14 52,6 C70,-2 84,2 98,14 C90,0 74,-8 56,-6 C46,-4 36,-2 28,-4 Z"/>
           <path d="M10,-2 C0,-30 -14,-48 -44,-58 C-22,-40 -22,-30 -26,-20 C-12,-28 -4,-22 -2,-12 C6,-18 14,-12 16,-2 Z"/>
           <path d="M26,-3 C34,-32 54,-52 90,-60 C68,-42 66,-32 70,-22 C56,-30 46,-24 44,-12 C38,-18 30,-14 32,-4 Z"/>
@@ -84,30 +86,30 @@ export function FantasyBackdrop() {
         </g>
 
         {/* far mountains */}
-        <path d="M0,560 L170,380 L290,500 L430,340 L600,540 L760,430 L900,560 L1080,360 L1230,520 L1400,400 V800 H0 Z" fill="#1B3A33"/>
-        <path d="M430,340 l-34,40 l22,-6 l14,18 l16,-18 l20,8 Z M1080,360 l-32,36 l22,-6 l12,16 l16,-16 l18,8 Z" fill="#C9D6C2" opacity=".5"/>
+        <path d="M0,560 L170,380 L290,500 L430,340 L600,540 L760,430 L900,560 L1080,360 L1230,520 L1400,400 V800 H0 Z" fill="#2A3F63"/>
+        <path d="M430,340 l-34,40 l22,-6 l14,18 l16,-18 l20,8 Z M1080,360 l-32,36 l22,-6 l12,16 l16,-16 l18,8 Z" fill="#E6EEFF" opacity=".6"/>
 
         {/* castle on its hill */}
-        <path d="M600,660 Q830,470 1090,660 Z" fill="#17301F"/>
+        <path d="M600,660 Q830,470 1090,660 Z" fill="#1E4A2B"/>
         <g>
-          <rect x="762" y="500" width="140" height="80" fill="#2B4034"/>
-          {Array.from({length:7},(_,i)=><rect key={i} x={764+i*20} y="490" width="12" height="12" fill="#2B4034"/>)}
-          {tower(762,580,34,128,"l")}
+          <rect x="762" y="500" width="140" height="80" fill="#3A5C48"/>
+          {Array.from({length:7},(_,i)=><rect key={i} x={764+i*20} y="490" width="12" height="12" fill="#3A5C48"/>)}
+          {tower(762,580,34,128,"l","#E8454F")}
           {tower(832,540,46,120,"m")}
-          {tower(902,580,34,112,"r")}
-          <path d="M816,580 v-30 a16,16 0 0 1 32,0 v30 Z" fill="#0E1712"/>
-          <g fill="#F2D27A"><rect x="790" y="528" width="8" height="13" rx="4"/><rect x="866" y="528" width="8" height="13" rx="4"/></g>
+          {tower(902,580,34,112,"r","#5C9BFF")}
+          <path d="M816,580 v-30 a16,16 0 0 1 32,0 v30 Z" fill="#0A1B13"/>
+          <g fill="#FFDC70"><rect x="790" y="528" width="8" height="13" rx="4"/><rect x="866" y="528" width="8" height="13" rx="4"/></g>
         </g>
 
         {/* forest, back row then front row */}
-        <path d="M0,640 Q350,590 700,650 T1400,630 V800 H0 Z" fill="#142A1C"/>
-        {Array.from({length:30},(_,i)=>pine(18+i*48, 668+(i%3)*9, 74+(i%4)*16, "#1B3D27", i))}
-        <path d="M0,712 Q420,676 800,726 T1400,704 V800 H0 Z" fill="#0F2216"/>
-        {Array.from({length:18},(_,i)=>pine(30+i*82, 790+(i%2)*14, 118+((i*7)%5)*17, "#0B1B11", i))}
+        <path d="M0,640 Q350,590 700,650 T1400,630 V800 H0 Z" fill="#17402A"/>
+        {Array.from({length:30},(_,i)=>pine(18+i*48, 668+(i%3)*9, 74+(i%4)*16, "#1F5733", i))}
+        <path d="M0,712 Q420,676 800,726 T1400,704 V800 H0 Z" fill="#102E1B"/>
+        {Array.from({length:18},(_,i)=>pine(30+i*82, 790+(i%2)*14, 118+((i*7)%5)*17, "#0A2214", i))}
 
         {/* fireflies */}
         {[[140,640],[260,700],[420,612],[560,690],[980,668],[1120,712],[1260,640],[700,736]].map(([x,y],i)=>(
-          <g key={i} fill="#F2D27A"><circle cx={x} cy={y} r="7" opacity=".22"/><circle cx={x} cy={y} r="2.4"/></g>
+          <g key={i} fill="#FFDC70"><circle cx={x} cy={y} r="7" opacity=".3"/><circle cx={x} cy={y} r="2.4"/></g>
         ))}
       </svg>
     </div>
@@ -118,10 +120,10 @@ export function FantasyBackdrop() {
 export function CrestLogo({size=48}) {
   return (
     <svg data-testid="logo-fantasy" width={size} height={size} viewBox="0 0 48 48" aria-hidden="true">
-      <path d="M24,2 L43,8 V23 C43,34 35,42 24,46 C13,42 5,34 5,23 V8 Z" fill="#1F3023" stroke="#D9B45A" strokeWidth="2.6" strokeLinejoin="round"/>
-      <path d="M24,10 L36,17 V31 L24,38 L12,31 V17 Z" fill="#344C38" stroke="#F2D27A" strokeWidth="1.5" strokeLinejoin="round"/>
-      <path d="M24,16 L32,29 H16 Z" fill="#D9B45A" stroke="#F2D27A" strokeWidth="1.2" strokeLinejoin="round"/>
-      <path d="M24,10 V16 M36,17 L32,29 M36,31 L32,29 M24,38 L32,29 M24,38 L16,29 M12,31 L16,29 M12,17 L16,29 M12,17 L24,16 L36,17" stroke="#F2D27A" strokeWidth="1" fill="none"/>
+      <path d="M24,2 L43,8 V23 C43,34 35,42 24,46 C13,42 5,34 5,23 V8 Z" fill="#2A1A5E" stroke="#F5BE2B" strokeWidth="2.6" strokeLinejoin="round"/>
+      <path d="M24,10 L36,17 V31 L24,38 L12,31 V17 Z" fill="#1A4029" stroke="#FFDC70" strokeWidth="1.5" strokeLinejoin="round"/>
+      <path d="M24,16 L32,29 H16 Z" fill="#F5BE2B" stroke="#FFDC70" strokeWidth="1.2" strokeLinejoin="round"/>
+      <path d="M24,10 V16 M36,17 L32,29 M36,31 L32,29 M24,38 L32,29 M24,38 L16,29 M12,31 L16,29 M12,17 L16,29 M12,17 L24,16 L36,17" stroke="#FFDC70" strokeWidth="1" fill="none"/>
     </svg>
   );
 }
@@ -130,8 +132,8 @@ export function CrestLogo({size=48}) {
 export function CornerFlourish({style={}}) {
   return (
     <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style={{position:"absolute",flexShrink:0,...style}}>
-      <path d="M8,0 Q10,4 8,6 Q6,4 8,0 Z M16,8 Q12,10 10,8 Q12,6 16,8 Z M8,16 Q6,12 8,10 Q10,12 8,16 Z M0,8 Q4,6 6,8 Q4,10 0,8 Z" fill="#9FBF7A"/>
-      <path d="M8,4 L12,8 L8,12 L4,8 Z" fill="#D9B45A" stroke="#F2D27A" strokeWidth="1"/>
+      <path d="M8,0 Q10,4 8,6 Q6,4 8,0 Z M16,8 Q12,10 10,8 Q12,6 16,8 Z M8,16 Q6,12 8,10 Q10,12 8,16 Z M0,8 Q4,6 6,8 Q4,10 0,8 Z" fill="#6EE08A"/>
+      <path d="M8,4 L12,8 L8,12 L4,8 Z" fill="#F5BE2B" stroke="#FFDC70" strokeWidth="1"/>
     </svg>
   );
 }
