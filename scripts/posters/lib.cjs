@@ -1,4 +1,4 @@
-// Small SVG toolkit for the three faction posters (600 x 900).
+// Small SVG toolkit for the faction posters (600 x 900), both story themes.
 const r2 = (n) => Math.round(n * 100) / 100;
 
 // A gear outline as a closed polygon path.
@@ -56,6 +56,12 @@ const frame = (c, w = 600, h = 900) => `
   <rect x="28" y="28" width="${w - 56}" height="${h - 56}" fill="none" stroke="${c.gold}" stroke-width="1.6"/>
   ${[[28, 28], [w - 28, 28], [28, h - 28], [w - 28, h - 28]].map(([x, y]) => `<g><path d="${gear(x, y, 21, 15, 10)}" fill="${c.gold}" stroke="${c.edge}" stroke-width="1.4"/><circle cx="${x}" cy="${y}" r="6" fill="${c.edge}"/></g>`).join('')}`;
 
+// The fantasy posters' frame: a double rule with a jewelled diamond at each corner.
+const jewelFrame = (c, w = 600, h = 900) => `
+  <rect x="14" y="14" width="${w - 28}" height="${h - 28}" fill="none" stroke="${c.gold}" stroke-width="7"/>
+  <rect x="28" y="28" width="${w - 56}" height="${h - 56}" fill="none" stroke="${c.gold}" stroke-width="1.6"/>
+  ${[[28, 28], [w - 28, 28], [28, h - 28], [w - 28, h - 28]].map(([x, y]) => `<path d="M${x},${y - 24} L${x + 24},${y} L${x},${y + 24} L${x - 24},${y} Z" fill="${c.gold}" stroke="${c.edge}" stroke-width="1.6"/><path d="M${x},${y - 10} L${x + 10},${y} L${x},${y + 10} L${x - 10},${y} Z" fill="${c.jewel}" stroke="${c.edge}" stroke-width="1.2"/>`).join('')}`;
+
 const grain = (id = 'grain') => `<filter id="${id}" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="7" result="n"/><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncA type="table" tableValues="0 0.22"/></feComponentTransfer></filter>`;
 
 const svg = ({ title, desc, defs, body }) => `<?xml version="1.0" encoding="UTF-8"?>
@@ -67,4 +73,4 @@ ${body}
 </svg>
 `;
 
-module.exports = { r2, gear, rays, arcPath, rivets, airship, frame, grain, svg };
+module.exports = { r2, gear, rays, arcPath, rivets, airship, frame, jewelFrame, grain, svg };

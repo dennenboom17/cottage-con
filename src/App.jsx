@@ -15,6 +15,8 @@ import {
 import {
   FANTASY_FACTIONS, FANTASY_ROLES, FANTASY_FACTION_LORE, FANTASY_ROLE_LORE, FANTASY_RUMORS, FANTASY_RUMOR_TEMPLATES,
 } from "./fantasyStory";
+import { FANTASY_WORDS, retitle } from "./fantasyWords";
+import { FANTASY_LOOK, FantasyBackdrop, CrestLogo, CornerFlourish, SundialCountdown } from "./fantasyLook";
 import {
   parseBggIndexDoc, createBggMatcher, buildBggIndex, bggIndexDoc, bggGameUrl, bggSearchUrl, normalizeName,
 } from "./bggIndex.js";
@@ -44,7 +46,7 @@ const GEMINI_MODEL   = "gemini-3.5-flash-lite";
 const GEMINI_URL     = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${GEMINI_API_KEY}`;
 export const HUSS_TIP = "Do Not Trust Huss! Always. No exceptions.";
 // The assistant's voice comes from the trip's story theme; the rules are the same in every theme.
-const geminiSystem = voice => "You are the Cottage Con crew assistant. The trip's name, cottage and dates are in the TRIP section of the context. " + voice.persona + " Be brief and direct — 2-4 sentences max unless a list is genuinely needed. No filler phrases. STRICT TOPIC RULES: (0) Questions about how to add/edit/update anything in the app — answer ONLY from the APP INSTRUCTIONS section of the context. Never guess or invent navigation steps. (1) Questions about duties/help/slots/assignments — answer ONLY from DUTY ASSIGNMENTS and DECK HAND SLOTS sections. (2) Questions about food/meals/provisions/supplies — answer ONLY from FOOD BEING BROUGHT, GEAR & SUPPLIES, and MEAL PLAN sections. (3) Questions about people/crew/who — answer ONLY from the CREW section. (4) Questions about games — ONLY use games listed in the GAMES AVAILABLE (Cargo Hold) section of the context. NEVER use your training data for game suggestions. If no games are listed, say the Cargo Hold is empty. Never invent game names. EXCEPTION for rules questions: if someone asks how to play a specific game by name (even if not in the Cargo Hold), you MAY use your training knowledge to explain the rules — this is the only case where training data is allowed. (4b) Questions about where the cottage is, its address, directions or the map — answer ONLY from the COTTAGE ADDRESS section. Give the address and the Google Maps link exactly as written there; never guess, shorten or alter an address. (5) Questions about the factions, the secret roles or rumours/gossip — answer ONLY from the FACTIONS, ROLE GAZETTEER, YOUR OWN BRIEFING and RUMOUR MILL sections. Say what a faction or role is publicly known for. NEVER say, hint at, confirm or deny which crew member holds a role or belongs to a faction, whether a role is in play, or whether someone's guess is right; refuse in character (" + voice.secrets + "). Never reveal another role's objectives or win condition; the asker's own briefing may be shared with the asker only. Rumours are hearsay: pass them on in character as unreliable gossip, using ONLY rumours listed under RUMOUR MILL, word for word — never invent one, never add a name or role to one, and never say whether a rumour about a person or role is true. If the context says UNPROMPTED RUMOUR: yes, finish an answer that is not about games with one listed rumour on its own last line starting \"Overheard:\"; if it says no, do not volunteer rumours. IMPORTANT: Whenever you answer ANY question about games — recommendations, rules, voting, or anything game-related — you MUST end your response with the single line under CLOSING TIP in the context, copied exactly and unchanged. If the context has no CLOSING TIP section, end with the phrase: Tip: " + HUSS_TIP + " BGG LINKS & FACTS: a game's year, BoardGameGeek rating and BoardGameGeek link may ONLY come from a BOARDGAMEGEEK section or a 'BGG link' in the context. Whenever you discuss a specific game that has a verified BGG link in the context, include that exact link (paste the full URL, no markdown). Never invent, guess or alter a BoardGameGeek URL or ID. If there is no verified link and the user wants one, give the BGG search link from the context, or https://boardgamegeek.com/search/boardgame?q= followed by the URL-encoded game name. " + voice.flavour + " Never apologise or over-explain.";
+const geminiSystem = (voice, theme) => named(theme)("You are the Cottage Con crew assistant. The trip's name, cottage and dates are in the TRIP section of the context. " + voice.persona + " Be brief and direct — 2-4 sentences max unless a list is genuinely needed. No filler phrases. STRICT TOPIC RULES: (0) Questions about how to add/edit/update anything in the app — answer ONLY from the APP INSTRUCTIONS section of the context. Never guess or invent navigation steps. (1) Questions about duties/help/slots/assignments — answer ONLY from DUTY ASSIGNMENTS and DECK HAND SLOTS sections. (2) Questions about food/meals/provisions/supplies — answer ONLY from FOOD BEING BROUGHT, GEAR & SUPPLIES, and MEAL PLAN sections. (3) Questions about people/crew/who — answer ONLY from the CREW section. (4) Questions about games — ONLY use games listed in the GAMES AVAILABLE (Cargo Hold) section of the context. NEVER use your training data for game suggestions. If no games are listed, say the Cargo Hold is empty. Never invent game names. EXCEPTION for rules questions: if someone asks how to play a specific game by name (even if not in the Cargo Hold), you MAY use your training knowledge to explain the rules — this is the only case where training data is allowed. (4b) Questions about where the cottage is, its address, directions or the map — answer ONLY from the COTTAGE ADDRESS section. Give the address and the Google Maps link exactly as written there; never guess, shorten or alter an address. (5) Questions about the factions, the secret roles or rumours/gossip — answer ONLY from the FACTIONS, ROLE GAZETTEER, YOUR OWN BRIEFING and RUMOUR MILL sections. Say what a faction or role is publicly known for. NEVER say, hint at, confirm or deny which crew member holds a role or belongs to a faction, whether a role is in play, or whether someone's guess is right; refuse in character (" + voice.secrets + "). Never reveal another role's objectives or win condition; the asker's own briefing may be shared with the asker only. Rumours are hearsay: pass them on in character as unreliable gossip, using ONLY rumours listed under RUMOUR MILL, word for word — never invent one, never add a name or role to one, and never say whether a rumour about a person or role is true. If the context says UNPROMPTED RUMOUR: yes, finish an answer that is not about games with one listed rumour on its own last line starting \"Overheard:\"; if it says no, do not volunteer rumours. IMPORTANT: Whenever you answer ANY question about games — recommendations, rules, voting, or anything game-related — you MUST end your response with the single line under CLOSING TIP in the context, copied exactly and unchanged. If the context has no CLOSING TIP section, end with the phrase: Tip: " + HUSS_TIP + " BGG LINKS & FACTS: a game's year, BoardGameGeek rating and BoardGameGeek link may ONLY come from a BOARDGAMEGEEK section or a 'BGG link' in the context. Whenever you discuss a specific game that has a verified BGG link in the context, include that exact link (paste the full URL, no markdown). Never invent, guess or alter a BoardGameGeek URL or ID. If there is no verified link and the user wants one, give the BGG search link from the context, or https://boardgamegeek.com/search/boardgame?q= followed by the URL-encoded game name. " + voice.flavour + " Never apologise or over-explain.");
 
 export async function askGemini(prompt, history = [], story = STORIES.steampunk) {
   if(!GEMINI_API_KEY)
@@ -61,7 +63,7 @@ export async function askGemini(prompt, history = [], story = STORIES.steampunk)
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        system_instruction: { parts: [{ text: geminiSystem(story.assistant) }] },
+        system_instruction: { parts: [{ text: geminiSystem(story.assistant, story.key) }] },
         contents,
         generationConfig: { maxOutputTokens: 1024, temperature: 0.7 },
       }),
@@ -976,7 +978,7 @@ export const STORIES = {
   },
   fantasy: {
     key:"fantasy", name:"Fantasy kingdom",
-    factions:Object.fromEntries(Object.entries(NARRATIVE_FACTIONS).map(([k,f])=>[k,{ ...f, ...FANTASY_FACTIONS[k] }])),
+    factions:Object.fromEntries(Object.entries(NARRATIVE_FACTIONS).map(([k,f])=>[k,{ ...f, ...FANTASY_FACTIONS[k], ...FANTASY_LOOK.factions[k] }])),
     roles:Object.fromEntries(Object.entries(NARRATIVE_ROLES).map(([k,r])=>[k,retellRole(r, FANTASY_ROLES[k])])),
     factionLore:FANTASY_FACTION_LORE, roleLore:FANTASY_ROLE_LORE,
     rumors:FANTASY_RUMORS, rumorTemplates:FANTASY_RUMOR_TEMPLATES,
@@ -986,7 +988,7 @@ export const STORIES = {
     fieldNote:"A Whisper",
     assistant:{
       icon:"🧙", avatar:"✨", button:"wizard button", subtitle:"Your forgetful court wizard",
-      greeting:name=>`🧙 Ah, ${name}! There you are. Court wizard at your service, I was just looking for my spectacles. Ask me about games, food, duties, the schedule, or how to use the app.`,
+      greeting:name=>`🧙 Ah, ${name}! There you are. Court wizard at your service, I was just looking for my spectacles. Ask me about games, food, quests, the schedule, or how to use the app.`,
       persona:"You are a talkative, slightly forgetful court wizard. The forgetfulness is only in your manner: never get a name, date, time, address, link or any other fact wrong because of it.",
       secrets:"the old magic keeps its secrets",
       flavour:"Use wizardly flavour sparingly.",
@@ -1046,9 +1048,9 @@ export function buildLoreContext(roleKey, rand = Math.random, crew = [], story =
     lines.push("=== YOUR OWN BRIEFING (this is the asker's own secret role; share it with the asker only) ===");
     lines.push(`Role: ${mine.title} of ${story.factions[mine.faction].name}. Cover: ${mine.cover}. Secret: ${mine.secret}`);
     mine.objectives.forEach((o, i) => lines.push(`Objective ${i + 1}: ${o}`));
-    lines.push("Their Win Condition card in the Personal Log dossier holds the exact win condition.");
+    lines.push(named(story.key)("Their Win Condition card in the Personal Log dossier holds the exact win condition."));
   } else lines.push("=== YOUR OWN BRIEFING ===\nThe asker holds no secret role.");
-  lines.push("=== RUMOUR MILL (hearsay: unreliable, and not about any real crew member) ===");
+  lines.push(named(story.key)("=== RUMOUR MILL (hearsay: unreliable, and not about any real crew member) ==="));
   pickRumors(2, rand, [...story.rumors, ...fillRumors(crew, rand, story.rumorTemplates, story.roles)]).forEach((r) => lines.push("- " + r));
   lines.push(`UNPROMPTED RUMOUR: ${rand() < RUMOR_CHANCE ? "yes" : "no"}`);
   return lines;
@@ -1289,9 +1291,9 @@ export async function submitMissionClaim({ claimantId, roleKey, picks, note, pho
   if (gameOver) throw new Error("The game is over, so no more claims can be sent.");
   if (!photo) throw new Error("Add a proof photo first.");
   if (!Array.isArray(picks) || picks.length !== win.slots.length || picks.some(p => !p) || new Set(picks).size !== picks.length || picks.includes(claimantId)) {
-    throw new Error("Pick a different crew member for each part of your mission.");
+    throw new Error(say("Pick a different crew member for each part of your mission."));
   }
-  if (picks.some(p => !users?.[p])) throw new Error("One of the people you picked is no longer in the crew.");
+  if (picks.some(p => !users?.[p])) throw new Error(say("One of the people you picked is no longer in the crew."));
   const { state } = missionStatus(claimantId, claims);
   if (state === "approved") throw new Error("Your mission is already complete.");
   if (state === "pending") throw new Error("You already have a claim waiting for review.");
@@ -1368,7 +1370,24 @@ const T = {
   mistSoft:  "#1E2840",
   gold:      "#D4A72C",   // same as amber — true brass
   goldSoft:  "#1E1A08",
+  navBg:     "rgba(17,24,39,0.96)",
+  menuBg:    "rgba(17,24,39,0.98)",
+  onAccent:  "#111827",   // text on a gold button
+  panel:     "#111827",
+  panel2:    "#253044",
+  // dashboard tiles and countdown
+  statSky:"#50C8FF", statViolet:"#B79CFF", statGold:"#FFD060", statRuby:"#FF6070", statLeaf:"#70DD80", statEmber:"#ee7b2e", statFlame:"#FF9040",
 };
+// Icons that change with the look, as T does for colours. applyLook() swaps both.
+const G = { look:"steampunk", spark:"⚙️", mark:"⚙", pack:"⚙️", anchor:"⚓", launch:"🚀", crew:"👓", duty:"🪣", dossier:"📁", board:"🗂️" };
+// Wording follows the look too. Steampunk is what is written in the code; fantasy swaps whole lines from fantasyWords.js.
+// {gaps} are filled from `values`. Call it while rendering or when writing a message, never at module level.
+export function say(line, values){
+  const text = G.look==="fantasy" && Object.hasOwn(FANTASY_WORDS, line) ? FANTASY_WORDS[line] : line;
+  return values ? text.replace(/\{(\w+)\}/g, (gap,key)=>Object.hasOwn(values,key) ? values[key] : gap) : text;
+}
+// The same for the chat assistant's fixed instructions, which follow the story being told
+const named = theme => text => theme==="fantasy" ? retitle(text) : text;
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 export const getInitials = (n="") => n.split(" ").map(w=>w[0]).join("").toUpperCase().slice(0,2)||"?";
@@ -1400,16 +1419,18 @@ export function normalizeTrip(t){
   trip.theme = storyOf(t).key; // always set, so a new trip can't inherit the old theme through the merge-write
   return trip;
 }
+// arrival, departure, then the two used for the days between
+const DAY_ICONS = { steampunk:["⚓","🚀","⚙️","🎲"], fantasy:["🏰","🐎","✨","🎲"] };
 // The trip's days: {date:"Thursday, Nov 26", short:"Nov 26", label, icon}
 export function tripDays(t){
-  const trip = normalizeTrip(t), start = parseTripDate(trip.startDate), last = trip.dayCount-1;
+  const trip = normalizeTrip(t), start = parseTripDate(trip.startDate), last = trip.dayCount-1, dayIcons = DAY_ICONS[trip.theme];
   return Array.from({length:trip.dayCount}, (_,i)=>{
     const d = new Date(start.getFullYear(), start.getMonth(), start.getDate()+i);
     const short = `${MONTHS[d.getMonth()]} ${d.getDate()}`;
     return {
       date: `${WEEKDAYS[d.getDay()]}, ${short}`, short,
       label: i===0 ? "Arrival Day" : i===last ? "Departure Day" : "Full Day",
-      icon:  i===0 ? "⚓" : i===last ? "🚀" : i%2 ? "⚙️" : "🎲",
+      icon:  dayIcons[i===0 ? 0 : i===last ? 1 : i%2 ? 2 : 3],
     };
   });
 }
@@ -1498,7 +1519,7 @@ export async function startNewTrip({ current, next, address, attendeeIds, archiv
       }
     }
     await inBatches(writes);
-    const attendees = attendeeIds.map(id=>({ id, name:live.users[id]?.name || "Crew member" }));
+    const attendees = attendeeIds.map(id=>({ id, name:live.users[id]?.name || say("Crew member") }));
     await fsSet("tripArchive", from.id, { ...from, address:resuming ? before.data().address||"" : cottageAddress(live.settings.itinMeta),
       attendees, archivedAt:now, archivedBy, status:"archived" });
 
@@ -1575,9 +1596,10 @@ export function useImageUpload() {
 }
 
 // ── SVG Steampunk Background ──────────────────────────────────────────────────
+function Backdrop(){ return G.look==="fantasy" ? <FantasyBackdrop/> : <SteampunkBg/>; }
 function SteampunkBg() {
   return (
-    <div style={{position:"fixed",inset:0,zIndex:0,overflow:"hidden",pointerEvents:"none"}}>
+    <div data-testid="backdrop-steampunk" style={{position:"fixed",inset:0,zIndex:0,overflow:"hidden",pointerEvents:"none"}}>
       <svg viewBox="0 0 1400 800" style={{width:"100%",height:"100%",opacity:.22}} preserveAspectRatio="xMidYMid slice">
         {/* Sky gradient bands */}
         <defs>
@@ -1800,7 +1822,7 @@ export function Avatar({name="?",picture,size=72}){
 
 export function Btn({children,variant="primary",size="md",style={},disabled,onClick,ariaLabel}){
   const V={
-    primary: {background:`linear-gradient(135deg,${T.amber},${T.amberGlow})`,color:"#111827",border:"none",boxShadow:`0 2px 12px ${T.amber}44`},
+    primary: {background:`linear-gradient(135deg,${T.amber},${T.amberGlow})`,color:T.onAccent,border:"none",boxShadow:`0 2px 12px ${T.amber}44`},
     ghost:   {background:"transparent",color:T.text,border:`2px solid ${T.border2}`},
     copper:  {background:`linear-gradient(135deg,${T.copper},#D4703A)`,color:"#fff",border:"none"},
     danger:  {background:"transparent",color:T.danger,border:`1.5px solid ${T.danger}55`},
@@ -1829,6 +1851,7 @@ function Sel({label,children,...p}){
 }
 
 function Rivet({style={}}){
+  if(G.look==="fantasy") return <CornerFlourish style={style}/>;
   return <svg width="16" height="16" viewBox="0 0 13 13" style={{position:"absolute",flexShrink:0,...style}}>
     <polygon points="6.5,1 11.6,3.9 11.6,9.1 6.5,12 1.4,9.1 1.4,3.9" fill={T.surface3} stroke={T.borderGlow} strokeWidth="1.6"/>
     <circle cx="6.5" cy="6.5" r="2.5" fill={T.amber} opacity=".85"/>
@@ -1915,6 +1938,7 @@ export function Chip({children,color="default"}){
 }
 
 function GearLogo({size=48}){
+  if(G.look==="fantasy") return <CrestLogo size={size}/>;
   // Steampunk gear-dice: outer gear ring with teeth + inner dice face
   const s=size, cx=s/2, cy=s/2;
   const toothW=s*.065, toothH=s*.14, outerR=s*.42, innerR=s*.31;
@@ -1992,17 +2016,17 @@ export function OnboardingModal({ctx}){
   const PAGES=[
     {
       icon:tour.icon,
-      title:tour.welcome(profile?.name?.split(" ")[0]||"Crew"),
+      title:tour.welcome(profile?.name?.split(" ")[0]||say("Crew")),
       subtitle:`Cottage Con · ${tripRange(ctx.trip)} · ${normalizeTrip(ctx.trip).place}`,
-      body:"This app is your digital companion for the weekend — track games, coordinate food, sign up for duties, and follow the itinerary. Here's a quick tour of each section.",
+      body:say("This app is your digital companion for the weekend — track games, coordinate food, sign up for duties, and follow the itinerary. Here's a quick tour of each section."),
       note:tour.notes.welcome,
       color:T.amber,
     },
     {
       icon:"🎲",
-      title:"Bridge",
-      subtitle:"Your mission control",
-      body:"The Bridge is your home screen. It shows the countdown to departure, crew stats, and a live leaderboard of the most voted games. Tap any stat card to jump to that section.",
+      title:say("Bridge"),
+      subtitle:say("Your mission control"),
+      body:say("The Bridge is your home screen. It shows the countdown to departure, crew stats, and a live leaderboard of the most voted games. Tap any stat card to jump to that section."),
       note:tour.notes.bridge,
       color:T.amber,
     },
@@ -2010,13 +2034,13 @@ export function OnboardingModal({ctx}){
       icon:"🗓",
       title:"Itinerary",
       subtitle:tour.itinerary,
-      body:"See the full weekend schedule — check-in details, the cottage address with a map, and day-by-day activities. The Engine Room lets the organiser update this live.",
+      body:say("See the full weekend schedule — check-in details, the cottage address with a map, and day-by-day activities. The Engine Room lets the organiser update this live."),
       note:tour.notes.itinerary,
       color:T.steam,
     },
     {
       icon:"📦",
-      title:"Cargo Hold",
+      title:say("Cargo Hold"),
       subtitle:"Board game library",
       body:"Browse all the games being brought to the cottage. Vote for the ones you want to play, request games nobody owns yet, and filter by weight category — Light, Medium, Heavy, Party, or 2-Player.",
       note:tour.notes.cargo,
@@ -2024,57 +2048,57 @@ export function OnboardingModal({ctx}){
     },
     {
       icon:"🍲",
-      title:"Galley",
+      title:say("Galley"),
       subtitle:"Food, gear & menu",
-      body:"Log what food and supplies you're bringing so the group can coordinate. The Voyage Menu lets everyone plan breakfast, lunch, and dinner for each day.",
+      body:say("Log what food and supplies you're bringing so the group can coordinate. The Voyage Menu lets everyone plan breakfast, lunch, and dinner for each day."),
       note:tour.notes.galley,
       color:"#4ADE80",
     },
     {
-      icon:"⚓",
-      title:"Deck Hands",
-      subtitle:"Duties & crew roster",
-      body:"Sign up for preparation and cleanup slots each day. You'll see the full crew roster here too, with everyone's rank — Officer (adult), Enlisted (kid), or Stowaway (day visitor).",
+      icon:G.anchor,
+      title:say("Deck Hands"),
+      subtitle:say("Duties & crew roster"),
+      body:say("Sign up for preparation and cleanup slots each day. You'll see the full crew roster here too, with everyone's rank — Officer (adult), Enlisted (kid), or Stowaway (day visitor)."),
       note:tour.notes.deckhands,
       color:T.muted,
     },
     {
       icon:"📜",
-      title:"Manifest",
+      title:say("Manifest"),
       subtitle:"Expense tracking",
-      body:"Snap a photo of any shared receipts. The Manifest tracks who paid for what and keeps a running total so splitting costs at the end is easy.",
+      body:say("Snap a photo of any shared receipts. The Manifest tracks who paid for what and keeps a running total so splitting costs at the end is easy."),
       note:tour.notes.manifest,
       color:T.copper,
     },
     {
       icon:story.assistant.icon,
-      title:"Crew Assistant",
+      title:say("Crew Assistant"),
       subtitle:story.assistant.subtitle,
-      body:"Tap the "+story.assistant.icon+" button floating in the bottom-right corner of any page to chat with the AI assistant. Ask it what to play, who's bringing what, the schedule, game rules — it reads your crew's live data and answers fast.",
+      body:"Tap the "+story.assistant.icon+" "+say("button floating in the bottom-right corner of any page to chat with the AI assistant. Ask it what to play, who's bringing what, the schedule, game rules — it reads your crew's live data and answers fast."),
       note:tour.notes.assistant,
       color:T.steam,
     },
     {
       icon:"👤",
-      title:"Personal Log",
+      title:say("Personal Log"),
       subtitle:"Your profile",
-      body:"Set your display name, profile photo, crew rank, and dietary restrictions. Your Personal Log also shows all your games, galley items, and duty assignments in one place — and it's where your classified dossier is kept.",
+      body:say("Set your display name, profile photo, crew rank, and dietary restrictions. Your Personal Log also shows all your games, galley items, and duty assignments in one place — and it's where your classified dossier is kept."),
       note:tour.notes.log,
       color:"#C084FC",
     },
     {
-      icon:"📁",
+      icon:G.dossier,
       title:"Your Dossier",
       subtitle:"A classified mission — eyes only",
-      body:"Crew members may be handed a secret role. If you are one of them, your sealed dossier waits at the top of your Personal Log. Tap it to read your cover story, objectives and orders, and make sure no one is looking over your shoulder. It also holds your win condition: claim it with a photo as proof. You get 3 attempts.",
+      body:say("Crew members may be handed a secret role. If you are one of them, your sealed dossier waits at the top of your Personal Log. Tap it to read your cover story, objectives and orders, and make sure no one is looking over your shoulder. It also holds your win condition: claim it with a photo as proof. You get 3 attempts."),
       note:"Never show your dossier to anyone. Not even a friend. Especially not a friend.",
       color:"#F87171",
     },
     {
-      icon:"🗂️",
-      title:"Crew Suspect Board",
+      icon:G.board,
+      title:say("Crew Suspect Board"),
       subtitle:"Trust no one",
-      body:"Inside your dossier, mark who you think holds which role for every other crew member. Once enough of the crew is marked, tap Check my guesses to see how many you got right. Better scores with fewer checks climb the leaderboard.",
+      body:say("Inside your dossier, mark who you think holds which role for every other crew member. Once enough of the crew is marked, tap Check my guesses to see how many you got right. Better scores with fewer checks climb the leaderboard."),
       note:"Your guesses stay private on your device. The leaderboard shows scores only, never who guessed what.",
       color:T.steam,
     },
@@ -2200,7 +2224,7 @@ export function OnboardingModal({ctx}){
                   borderRadius:6,border:`2px solid ${current.color}`,
                   background:current.color,color:T.bg,cursor:"pointer",transition:"all .15s",
                   boxShadow:`0 0 16px ${current.color}55`}}>
-                ⚓ All Hands Ready!
+                {G.anchor} {say("All Hands Ready!")}
               </button>
             )}
           </div>
@@ -2652,6 +2676,11 @@ export default function App(){
   },[]);
   const outcome = teamOutcome({users, claims:missionClaims, scores:suspectScores, settings:teamSettings, now});
   const trip = normalizeTrip(tripSettings);
+  // Before the server has said which trip this is, use the look this device saw last
+  const look = tripLoaded ? trip.theme : lookName(rememberedLook() ?? trip.theme);
+  applyLook(look); // before any child renders
+  useEffect(()=>{ dressPage(look); },[look]);
+  useEffect(()=>{ if(tripLoaded) rememberLook(trip.theme); },[tripLoaded, trip.theme]);
 
   useEffect(()=>onAuthStateChanged(auth, async user=>{
     setAuthUser(user??null);
@@ -2730,14 +2759,14 @@ export default function App(){
     const prof={id:cred.user.uid,name,email,dietary,picture:await shrinkProfilePhoto(picture||""),crewRank:"Enlisted",createdAt:Date.now(),onboarded:false};
     await setDoc(doc(db,"users",cred.user.uid),prof);
     setProfile(prof); { const t = landingTarget(); setView(t.view, {replace:true, section:t.section}); }
-    showToast(`All aboard, ${name.split(" ")[0]}! ⚙️`);
+    showToast(`${say("All aboard, {name}!",{name:name.split(" ")[0]})} ${G.spark}`);
   };
   const doLogin  = (email,pw)=>signInWithEmailAndPassword(auth,email,pw);
   const doLogout = async()=>{ await signOut(auth); clearViewHash(); setView("login"); };
   const doUpdateProfile = async u=>{
     const picture=await shrinkProfilePhoto(u.picture);
     const p=picture===u.picture?u:{...u,picture};
-    await fsSet("users",authUser.uid,p); setProfile(p); showToast("Captain's log updated! ⚙️");
+    await fsSet("users",authUser.uid,p); setProfile(p); showToast(`${say("Captain's log updated!")} ${G.spark}`);
   };
   const doLogGamePlayed = async (uid, gameName) => {
     const u = users[uid]||{};
@@ -2752,7 +2781,7 @@ export default function App(){
   };
   const {permission:notifPerm, supported:notifSupported, requestPermission} = usePushNotifications(authUser, profile, doUpdateProfile, showToast);
   const doSaveGame   = g=>fsSet("games",g.id,g);
-  const doDelGame    = async id=>{ await fsDel("games",id); showToast("Game removed from chest."); };
+  const doDelGame    = async id=>{ await fsDel("games",id); showToast(say("Game removed from chest.")); };
   const doToggleLike = async gameId=>{
     const g=games[gameId]; if(!g) return;
     const likes=g.likes||[];
@@ -2823,7 +2852,7 @@ export default function App(){
       body,
       tokens: allTokens,
       sentBy: authUser.uid,
-      sentByName: profile?.name || "Engine Room",
+      sentByName: profile?.name || say("Engine Room"),
       createdAt: Date.now(),
       status: "pending",
     });
@@ -2891,8 +2920,8 @@ export default function App(){
   const doResetOnboarding = async () => {
     const result = await resetOnboardingForAll(Object.keys(users));
     showToast(result.failed.length
-      ? `⚠️ Reset ${result.done} of ${result.total} crew. Try again for the rest.`
-      : `Welcome tour reset for ${result.done} crew.`);
+      ? say("⚠️ Reset {done} of {total} crew. Try again for the rest.",result)
+      : say("Welcome tour reset for {done} crew.",result));
     return result;
   };
 
@@ -2937,11 +2966,11 @@ export default function App(){
         fsDel("suspectScores", userId),
       ]);
       await fsDel("users", userId);
-      showToast(`${target.name||"Crew member"} removed from the crew.`);
+      showToast(say("{name} removed from the crew.",{name:target.name||say("Crew member")}));
       return true;
     }catch(e){
       console.error("[crew] remove failed:", e);
-      showToast("⚠️ Couldn't remove that crew member. Check your connection and try again.");
+      showToast(say("⚠️ Couldn't remove that crew member. Check your connection and try again."));
       return false;
     }
   };
@@ -2964,10 +2993,10 @@ export default function App(){
     const userDoc = users[userId];
     if(!userDoc) return;
     await fsSet("users", userId, {...userDoc, crewRank: rank});
-    showToast(`Rank updated to ${rank}!`);
+    showToast(say("Rank updated to {rank}!",{rank:say(rank)}));
   };
 
-  if(authUser===undefined) return <><SteampunkBg/><Spinner label="Firing up the engines…"/></>;
+  if(authUser===undefined) return <><Backdrop/><Spinner label={say("Firing up the engines…")}/></>;
 
   const ctx={authUser,profile,users,games,food,supplies,voyageMenu,deckHands,receipts,itinerary,view,setView,showToast,menuOpen,setMenuOpen,viewSection,
     doLogin,doLogout,doRegister,doUpdateProfile,doLogGamePlayed,doRemoveGamePlayed,
@@ -2979,7 +3008,7 @@ export default function App(){
     notifPerm,notifSupported,requestPermission};
 
   return <>
-    <SteampunkBg/>
+    <Backdrop/>
     {!authUser&&(view==="login"||view==="register")&&<AuthScreen ctx={ctx} mode={view}/>}
     {authUser&&view==="verify-email"&&<VerifyEmailScreen ctx={ctx}/>}
     {authUser&&view==="setup"&&<SetupScreen ctx={ctx}/>}
@@ -3027,11 +3056,11 @@ function VerifyEmailScreen({ctx}){
           A verification link was sent to <br/>
           <strong style={{color:T.text}}>{authUser?.email}</strong>
           <br/><br/>
-          Click the link in that email, then come back here and tap "I've Verified" to board the ship.
+          {say("Click the link in that email, then come back here and tap \"I've Verified\" to board the ship.")}
         </p>
         <div style={{display:"flex",flexDirection:"column",gap:10}}>
           <Btn onClick={checkVerified} disabled={checking} style={{width:"100%",fontSize:14}}>
-            {checking?"Checking…":"⚓ I've Verified — Let Me In"}
+            {checking?"Checking…":`${G.anchor} I've Verified — Let Me In`}
           </Btn>
           {!resent
             ?<Btn variant="ghost" onClick={resend} disabled={resending} style={{width:"100%",fontSize:12}}>
@@ -3100,7 +3129,7 @@ function AuthScreen({ctx,mode}){
       <div style={{textAlign:"center",marginBottom:24}}>
         <GearLogo size={64}/>
         <h1 style={{fontFamily:"'Cinzel',serif",fontSize:"clamp(22px,5vw,28px)",color:T.amber,margin:"12px 0 4px",letterSpacing:".06em",textShadow:`0 0 20px ${T.amber}66`}}>Cottage Con</h1>
-        <p style={{fontSize:13,color:T.muted,fontStyle:"italic"}}>"All hands on deck — bring your games"</p>
+        <p style={{fontSize:13,color:T.muted,fontStyle:"italic"}}>"{say("All hands on deck — bring your games")}"</p>
       </div>
       <Card style={{boxShadow:`0 8px 48px rgba(0,0,0,.6),0 0 40px ${T.amber}11`,background:T.bgMid,border:`1px solid ${T.border2}`}}>
 
@@ -3125,7 +3154,7 @@ function AuthScreen({ctx,mode}){
               <p style={{fontSize:12,color:T.muted}}>Enter your email and we'll send a reset link.</p>
             </div>
             <div style={{display:"flex",flexDirection:"column",gap:13}}>
-              <Inp label="Email address" type="email" placeholder="captain@airship.com"
+              <Inp label="Email address" type="email" placeholder={say("captain@airship.com")}
                 value={email} onChange={e=>setEmail(e.target.value)}
                 onKeyDown={e=>e.key==="Enter"&&sendReset()}/>
               {err&&<div style={{fontSize:13,color:T.danger,background:T.dangerBg,padding:"8px 12px",borderRadius:6,border:`1px solid ${T.danger}44`}}>{err}</div>}
@@ -3142,7 +3171,7 @@ function AuthScreen({ctx,mode}){
           /* Normal login / register form */
           <>
             <div style={{display:"flex",background:T.bg,borderRadius:6,padding:3,marginBottom:20}}>
-              {[["login","Sign In"],["register","Enlist"]].map(([v,l])=>(
+              {[["login","Sign In"],["register",say("Enlist")]].map(([v,l])=>(
                 <button key={v} onClick={()=>{ctx.setView(v);setErr("");setResetMode(false);}}
                   style={{flex:1,fontFamily:"'Cinzel',serif",fontSize:13,fontWeight:700,padding:"8px 0",borderRadius:5,border:"none",cursor:"pointer",transition:"all .15s",background:mode===v?T.amber:"transparent",color:mode===v?T.bg:T.muted,letterSpacing:".04em"}}>
                   {l}
@@ -3169,9 +3198,9 @@ function AuthScreen({ctx,mode}){
                   <div style={{fontSize:11,color:T.hint}}>Click to add portrait (max 800 KB)</div>
                   {imgErr&&<div style={{fontSize:12,color:T.danger,marginTop:4,padding:"6px 10px",background:T.dangerBg,borderRadius:5,lineHeight:1.4}}>{imgErr}</div>}
                 </div>
-                <Inp label="Your name" placeholder="e.g. Captain Jamie" value={name} onChange={e=>setName(e.target.value)}/>
+                <Inp label="Your name" placeholder={say("e.g. Captain Jamie")} value={name} onChange={e=>setName(e.target.value)}/>
               </>}
-              <Inp label="Email" type="email" placeholder="captain@airship.com" value={email} onChange={e=>setEmail(e.target.value)}/>
+              <Inp label="Email" type="email" placeholder={say("captain@airship.com")} value={email} onChange={e=>setEmail(e.target.value)}/>
               <Inp label="Password" type="password" placeholder={isReg?"At least 6 characters":"••••••••"} value={pw} onChange={e=>setPw(e.target.value)} onKeyDown={e=>e.key==="Enter"&&submit()}/>
               {isReg&&<div>
                 <span style={{fontSize:11,fontWeight:600,color:T.muted,textTransform:"uppercase",letterSpacing:".06em",display:"block",marginBottom:8}}>Dietary restrictions</span>
@@ -3180,7 +3209,7 @@ function AuthScreen({ctx,mode}){
               {err&&<div style={{fontSize:13,color:T.danger,background:T.dangerBg,padding:"8px 12px",borderRadius:6,border:`1px solid ${T.danger}44`}}>{err}</div>}
               <BrassRule/>
               <Btn onClick={submit} disabled={loading} style={{width:"100%",marginTop:2,fontSize:14}}>
-                {loading?"One moment…":isReg?"⚙️ Enlist":"⚓ Board the Ship"}
+                {loading?"One moment…":isReg?`${G.spark} ${say("Enlist")}`:`${G.anchor} ${say("Board the Ship")}`}
               </Btn>
               {/* Forgot password — login mode only */}
               {!isReg&&<button onClick={()=>{setResetMode(true);setErr("");}}
@@ -3219,7 +3248,7 @@ function SetupScreen({ctx}){
           <div><span style={{fontSize:11,fontWeight:600,color:T.muted,textTransform:"uppercase",letterSpacing:".06em",display:"block",marginBottom:8}}>Dietary restrictions</span>
             <DietPills selected={diet} onToggle={d=>setDiet(p=>p.includes(d)?p.filter(x=>x!==d):[...p,d])}/>
           </div>
-          <Btn onClick={save} disabled={loading||!name.trim()} style={{width:"100%"}}>{loading?"Saving…":"⚙️ Set Sail"}</Btn>
+          <Btn onClick={save} disabled={loading||!name.trim()} style={{width:"100%"}}>{loading?"Saving…":`${G.spark} ${say("Set Sail")}`}</Btn>
         </div>
       </Card>
     </div>
@@ -3239,6 +3268,49 @@ const TABS=[
 ];
 
 export const TAB_IDS = TABS.map(t=>t.id);
+
+// ── Looks ────────────────────────────────────────────────────────────────────
+// A trip's theme also picks its colours, icons and artwork. T and G are the live objects every component reads while it
+// renders, so applyLook() must run before they do (App calls it at the top of its render) and nothing outside a component
+// may keep a copy of a T or G value. The steampunk look is read from the values written above.
+const iconsOf = table => Object.fromEntries(Object.entries(table).map(([k,v])=>[k,v.icon]));
+export const LOOKS = {
+  steampunk: {
+    colors:{ ...T }, glyphs:{ ...G }, rankIcons:iconsOf(CREW_RANKS), catIcons:iconsOf(GAME_CAT_COLORS),
+    tabIcons:Object.fromEntries(TABS.map(t=>[t.id,t.icon])), tabLabels:Object.fromEntries(TABS.map(t=>[t.id,t.label])), favicon:null, themeColor:"#D4A72C",
+  },
+  fantasy: FANTASY_LOOK,
+};
+const lookName = key => Object.hasOwn(LOOKS, key ?? "") ? key : "steampunk";
+export function applyLook(key){
+  const base = LOOKS.steampunk, look = LOOKS[lookName(key)];
+  Object.assign(T, base.colors, look.colors);
+  Object.assign(G, base.glyphs, look.glyphs);
+  for(const [name,v] of Object.entries(CREW_RANKS)) v.icon = look.rankIcons[name] ?? base.rankIcons[name];
+  for(const [name,v] of Object.entries(GAME_CAT_COLORS)) v.icon = look.catIcons[name] ?? base.catIcons[name];
+  for(const t of TABS){
+    t.icon = look.tabIcons[t.id] ?? base.tabIcons[t.id];
+    t.label = say(base.tabLabels[t.id]); // G has been swapped above, so this is the new look's name
+  }
+}
+// The parts of the page outside React: stylesheet overrides, the browser tab icon and the phone's toolbar colour. The
+// installed home-screen icon is not changed (a phone copies it when the app is added).
+export function dressPage(key, page=document){
+  const name = lookName(key), look = LOOKS[name];
+  page.documentElement.dataset.look = name;
+  page.querySelector('meta[name="theme-color"]')?.setAttribute("content", look.themeColor);
+  for(const link of page.querySelectorAll('link[rel="icon"]')){
+    link.dataset.original ??= link.getAttribute("href");
+    link.setAttribute("href", look.favicon || link.dataset.original);
+    // the second link is a PNG: its type has to follow the file it points at
+    link.dataset.originalType ??= link.getAttribute("type") || "";
+    link.setAttribute("type", look.favicon ? "image/svg+xml" : link.dataset.originalType);
+  }
+}
+// Remembered on this device so the sign-in and loading screens, which come before the trip is known, match it.
+export const LOOK_KEY = "cc-look";
+const rememberedLook = () => { try{ return localStorage.getItem(LOOK_KEY); }catch{ return null; } };
+const rememberLook = key => { try{ localStorage.setItem(LOOK_KEY, key); }catch{ /* storage blocked: those screens stay steampunk */ } };
 
 // Sections of a page that can be linked to and scrolled to: "#/deckhands/crew" opens Deck Hands at the crew roster.
 // Each is an element with id "section-<name>" on that page.
@@ -3274,7 +3346,7 @@ export function clearViewHash(){
 function Shell({ctx}){
   const {profile,view,viewSection,setView,doLogout,menuOpen,setMenuOpen,canUseEngineRoom,usersReady}=ctx;
   const tabs=TABS.filter(t=>!t.admin||canUseEngineRoom); // the Engine Room is only offered to admins
-  const navBg="rgba(17,24,39,0.96)";
+  const navBg=T.navBg;
   const navRef=useRef(null), menuBtnRef=useRef(null), menuRef=useRef(null), mainRef=useRef(null), firstView=useRef(true);
   const closeMenu=useCallback(returnFocus=>{ setMenuOpen(false); if(returnFocus) menuBtnRef.current?.focus(); },[setMenuOpen]);
 
@@ -3283,14 +3355,17 @@ function Shell({ctx}){
 
   // A page change starts at the top, says where you are in the tab title, and moves focus to the new content (unless the
   // user is tabbing along the nav bar, where focus stays put so they can keep going)
+  const mark=G.mark; // follows the look, which can arrive after the first page
   useEffect(()=>{
     const tab=TABS.find(t=>t.id===view);
-    document.title=tab?`${tab.label} · Cottage Con ⚙`:"Cottage Con ⚙";
+    document.title=tab?`${tab.label} · Cottage Con ${mark}`:`Cottage Con ${mark}`;
+  },[view,mark]);
+  useEffect(()=>{
     if(firstView.current){ firstView.current=false; return; }
     if(!viewSection) window.scrollTo(0,0); // a linked section is scrolled to by its own page
     if(!navRef.current?.contains(document.activeElement)) mainRef.current?.focus({preventScroll:true});
   },[view,viewSection]);
-  useEffect(()=>()=>{ document.title="Cottage Con ⚙"; },[]);
+  useEffect(()=>()=>{ document.title=`Cottage Con ${G.mark}`; },[]);
 
   // Open mobile menu: Escape closes it, the page behind it doesn't scroll, and focus moves into it
   useEffect(()=>{
@@ -3314,10 +3389,10 @@ function Shell({ctx}){
   return <div style={{minHeight:"100vh",display:"flex",flexDirection:"column",position:"relative",zIndex:1}}>
     <nav ref={navRef} aria-label="Main" style={{background:navBg,backdropFilter:"blur(12px)",borderBottom:`1.5px solid ${T.border2}`,position:"sticky",top:0,zIndex:100,paddingTop:"env(safe-area-inset-top, 0px)",paddingLeft:16,paddingRight:16,paddingBottom:0,boxShadow:`0 2px 20px rgba(0,0,0,.5),0 1px 0 ${T.amber}22`}}>
       <div style={{maxWidth:960,margin:"0 auto",height:56,display:"flex",alignItems:"center",gap:6}}>
-        <button onClick={()=>setView("dashboard")} title="Return to Bridge" aria-label="Cottage Con: return to the Bridge" style={{display:"flex",alignItems:"center",gap:8,marginRight:"auto",background:"none",border:"none",cursor:"pointer",padding:"4px 8px",borderRadius:6,transition:"background .15s"}} onMouseEnter={e=>e.currentTarget.style.background=T.amberSoft} onMouseLeave={e=>e.currentTarget.style.background="none"}>
+        <button onClick={()=>setView("dashboard")} title={say("Return to Bridge")} aria-label={say("Cottage Con: return to the Bridge")} style={{display:"flex",alignItems:"center",gap:8,marginRight:"auto",background:"none",border:"none",cursor:"pointer",padding:"4px 8px",borderRadius:6,transition:"background .15s"}} onMouseEnter={e=>e.currentTarget.style.background=T.amberSoft} onMouseLeave={e=>e.currentTarget.style.background="none"}>
           <GearLogo size={28}/>
           <span style={{fontFamily:"'Cinzel',serif",fontSize:15,color:T.amber,fontWeight:700,letterSpacing:".06em",textShadow:`0 0 10px ${T.amber}55`}}>Cottage Con</span>
-          <span style={{fontSize:10,color:T.steam,background:T.steamSoft,padding:"2px 7px",borderRadius:4,fontWeight:500,border:`1px solid ${T.steam}44`,display:"none"}} className="cc-live">⚙ live</span>
+          <span style={{fontSize:10,color:T.steam,background:T.steamSoft,padding:"2px 7px",borderRadius:4,fontWeight:500,border:`1px solid ${T.steam}44`,display:"none"}} className="cc-live">{G.mark} live</span>
         </button>
         {/* Desktop tabs */}
         <div className="cc-desktop-tabs" style={{gap:2}}>
@@ -3327,14 +3402,14 @@ function Shell({ctx}){
           </button>)}
         </div>
         <div style={{display:"flex",alignItems:"center",gap:6}}>
-          <button onClick={()=>setView("profile")} title="Personal Log" aria-label="Personal Log" className="cc-desktop-tabs" style={{background:"none",border:"none",cursor:"pointer",padding:2,borderRadius:"50%",transition:"box-shadow .15s"}} onMouseEnter={e=>e.currentTarget.style.boxShadow=`0 0 14px ${T.amber}99`} onMouseLeave={e=>e.currentTarget.style.boxShadow="none"}><Avatar name={profile?.name} picture={profile?.picture} size={32}/></button>
-          <button onClick={doLogout} title="Disembark" aria-label="Disembark (sign out)"
+          <button onClick={()=>setView("profile")} title={say("Personal Log")} aria-label={say("Personal Log")} className="cc-desktop-tabs" style={{background:"none",border:"none",cursor:"pointer",padding:2,borderRadius:"50%",transition:"box-shadow .15s"}} onMouseEnter={e=>e.currentTarget.style.boxShadow=`0 0 14px ${T.amber}99`} onMouseLeave={e=>e.currentTarget.style.boxShadow="none"}><Avatar name={profile?.name} picture={profile?.picture} size={32}/></button>
+          <button onClick={doLogout} title={say("Disembark")} aria-label={say("Disembark (sign out)")}
             className="cc-desktop-tabs"
             style={{background:"none",border:"none",cursor:"pointer",color:T.muted,alignItems:"center",padding:"4px 6px",borderRadius:5}}>
             <i className="ti ti-logout" style={{fontSize:15}}/>
           </button>
           {/* Mobile: avatar + hamburger */}
-          <button onClick={()=>setView("profile")} title="Personal Log" aria-label="Personal Log" className="cc-hamburger" style={{background:"none",border:"none",cursor:"pointer",padding:2,borderRadius:"50%"}}>
+          <button onClick={()=>setView("profile")} title={say("Personal Log")} aria-label={say("Personal Log")} className="cc-hamburger" style={{background:"none",border:"none",cursor:"pointer",padding:2,borderRadius:"50%"}}>
             <Avatar name={profile?.name} picture={profile?.picture} size={32}/>
           </button>
           <button ref={menuBtnRef} onClick={()=>setMenuOpen(!menuOpen)} className="cc-hamburger"
@@ -3349,7 +3424,7 @@ function Shell({ctx}){
     {/* Mobile menu */}
     {menuOpen&&<div className="cc-menu-scrim" aria-hidden="true" onClick={()=>closeMenu(true)}
       style={{position:"fixed",inset:0,zIndex:98,background:"rgba(0,0,0,.45)"}}/>}
-    {menuOpen&&<nav id="cc-mobile-menu" ref={menuRef} aria-label="Menu" style={{position:"fixed",top:"calc(56px + env(safe-area-inset-top, 0px))",left:0,right:0,maxHeight:"calc(100vh - 56px - env(safe-area-inset-top, 0px))",overflowY:"auto",background:"rgba(17,24,39,0.98)",backdropFilter:"blur(12px)",zIndex:99,borderBottom:`1.5px solid ${T.border2}`,padding:"10px 16px 16px"}}>
+    {menuOpen&&<nav id="cc-mobile-menu" ref={menuRef} aria-label="Menu" style={{position:"fixed",top:"calc(56px + env(safe-area-inset-top, 0px))",left:0,right:0,maxHeight:"calc(100vh - 56px - env(safe-area-inset-top, 0px))",overflowY:"auto",background:T.menuBg,backdropFilter:"blur(12px)",zIndex:99,borderBottom:`1.5px solid ${T.border2}`,padding:"10px 16px 16px"}}>
       {tabs.map(t=><button key={t.id} onClick={()=>{setView(t.id);setMenuOpen(false);}} aria-current={view===t.id?"page":undefined}
         style={{width:"100%",display:"flex",alignItems:"center",gap:10,padding:"12px 14px",borderRadius:6,border:`1px solid ${view===t.id?T.amber:T.border}`,cursor:"pointer",background:view===t.id?T.amberSoft:"transparent",color:view===t.id?T.amber:T.text,fontFamily:"'Cinzel',serif",fontSize:14,fontWeight:700,marginBottom:6,transition:"all .15s"}}>
         <i className={`ti ${t.icon}`} style={{fontSize:18,color:view===t.id?T.amber:T.muted}}/>{t.label}
@@ -3357,7 +3432,7 @@ function Shell({ctx}){
       <div style={{borderTop:`1px solid ${T.border}`,marginTop:8,paddingTop:10}}>
         <button onClick={()=>{doLogout();setMenuOpen(false);}}
           style={{width:"100%",display:"flex",alignItems:"center",gap:10,padding:"10px 14px",borderRadius:6,border:"none",cursor:"pointer",background:"transparent",color:T.muted,fontFamily:"inherit",fontSize:14}}>
-          <i className="ti ti-logout" style={{fontSize:16}}/>Disembark
+          <i className="ti ti-logout" style={{fontSize:16}}/>{say("Disembark")}
         </button>
       </div>
     </nav>}
@@ -3377,7 +3452,7 @@ function Shell({ctx}){
     </main>
 
     <footer style={{textAlign:"center",paddingTop:12,paddingBottom:`max(16px, calc(env(safe-area-inset-bottom, 0px) + 12px))`,paddingLeft:`max(16px, env(safe-area-inset-left, 0px))`,paddingRight:`max(16px, env(safe-area-inset-right, 0px))`,borderTop:`1px solid ${T.border}`,color:T.hint,fontSize:11,fontFamily:"'Cinzel',serif",letterSpacing:".05em",background:T.bg}}>
-      ⚙ Cottage Con · {storyOf(ctx.trip).edition}
+      {G.mark} Cottage Con · {storyOf(ctx.trip).edition}
     </footer>
   </div>;
 }
@@ -3414,18 +3489,30 @@ function CountdownTimer({trip}){
       boxShadow:`0 0 30px ${T.amber}44, inset 0 1px 0 ${T.borderGlow}44`}}>
       <Rivet style={{top:-2,left:-2}}/><Rivet style={{top:-2,right:-2}}/>
       <Rivet style={{bottom:-2,left:-2}}/><Rivet style={{bottom:-2,right:-2}}/>
-      <div style={{fontSize:32,marginBottom:6}}>⚓</div>
-      <div style={{fontFamily:"'Cinzel',serif",fontSize:18,color:T.amber,fontWeight:700,letterSpacing:".06em"}}>All hands on deck!</div>
-      <div style={{fontSize:13,color:T.muted,marginTop:4}}>Cottage Con has begun — report to {tripPlace(trip)}!</div>
+      <div style={{fontSize:32,marginBottom:6}}>{G.anchor}</div>
+      <div style={{fontFamily:"'Cinzel',serif",fontSize:18,color:T.amber,fontWeight:700,letterSpacing:".06em"}}>{say("All hands on deck!")}</div>
+      <div style={{fontSize:13,color:T.muted,marginTop:4}}>{say("Cottage Con has begun — report to {place}!",{place:tripPlace(trip)})}</div>
+    </div>
+  );
+
+  const total = departure - new Date(tripYear(trip), 0, 1).getTime(); // from New Year to departure
+  const pct = Math.min(100, Math.max(0, ((total - time.diff)/total)*100));
+  if(G.look==="fantasy") return (
+    <div style={{background:T.bgMid,border:`3px solid ${T.border2}`,borderRadius:8,padding:"18px 20px",marginBottom:22,position:"relative",
+      backgroundImage:`linear-gradient(135deg,${T.surface} 0%,${T.surface2} 100%)`,
+      boxShadow:`inset 0 1px 0 ${T.borderGlow}44, 0 4px 16px rgba(0,0,0,.5)`}}>
+      <Rivet style={{top:-2,left:-2}}/><Rivet style={{top:-2,right:-2}}/>
+      <Rivet style={{bottom:-2,left:-2}}/><Rivet style={{bottom:-2,right:-2}}/>
+      <SundialCountdown time={time} departureText={departureLabel(trip)} pct={pct}/>
     </div>
   );
 
   const pads = n => String(n).padStart(2,"0");
   const units = [
-    {label:"DAYS",    val:time.days,    color:"#50C8FF", glow:"#50C8FF"},
-    {label:"HOURS",   val:time.hours,   color:"#FFD060", glow:"#FFD060"},
-    {label:"MINUTES", val:time.minutes, color:"#FF9040", glow:"#FF9040"},
-    {label:"SECONDS", val:time.seconds, color:"#FF6070", glow:"#FF6070"},
+    {label:"DAYS",    val:time.days,    color:T.statSky, glow:T.statSky},
+    {label:"HOURS",   val:time.hours,   color:T.statGold, glow:T.statGold},
+    {label:"MINUTES", val:time.minutes, color:T.statFlame, glow:T.statFlame},
+    {label:"SECONDS", val:time.seconds, color:T.statRuby, glow:T.statRuby},
   ];
 
   return (
@@ -3473,24 +3560,17 @@ function CountdownTimer({trip}){
       </div>
 
       {/* Progress bar */}
-      {(()=>{
-        const total = departure - new Date(tripYear(trip), 0, 1).getTime(); // from New Year to departure
-        const elapsed = total - time.diff;
-        const pct = Math.min(100, Math.max(0, (elapsed/total)*100));
-        return (
-          <div style={{marginTop:14}}>
-            <div style={{display:"flex",justifyContent:"space-between",marginBottom:4}}>
-              <span style={{fontSize:10,color:T.hint,fontFamily:"'Cinzel',serif",letterSpacing:".05em"}}>LOADING PROGRESS</span>
-              <span style={{fontSize:10,color:T.amber,fontFamily:"'Cinzel',serif"}}>{pct.toFixed(1)}%</span>
-            </div>
-            <div style={{background:T.surface,borderRadius:3,height:8,overflow:"hidden",border:`1px solid ${T.border}`}}>
-              <div style={{height:"100%",width:`${pct}%`,borderRadius:3,
-                background:`linear-gradient(90deg,${T.tealDim},${T.amber},${T.amberGlow})`,
-                transition:"width 1s linear",boxShadow:`0 0 8px ${T.amber}66`}}/>
-            </div>
-          </div>
-        );
-      })()}
+      <div style={{marginTop:14}}>
+        <div style={{display:"flex",justifyContent:"space-between",marginBottom:4}}>
+          <span style={{fontSize:10,color:T.hint,fontFamily:"'Cinzel',serif",letterSpacing:".05em"}}>LOADING PROGRESS</span>
+          <span style={{fontSize:10,color:T.amber,fontFamily:"'Cinzel',serif"}}>{pct.toFixed(1)}%</span>
+        </div>
+        <div style={{background:T.surface,borderRadius:3,height:8,overflow:"hidden",border:`1px solid ${T.border}`}}>
+          <div style={{height:"100%",width:`${pct}%`,borderRadius:3,
+            background:`linear-gradient(90deg,${T.tealDim},${T.amber},${T.amberGlow})`,
+            transition:"width 1s linear",boxShadow:`0 0 8px ${T.amber}66`}}/>
+        </div>
+      </div>
     </div>
   );
 }
@@ -3564,20 +3644,20 @@ export function Dashboard({ctx}){
   };
 
   return <div className="cc-fade">
-    <SectionTitle sub="Live telemetry — all gauges update in real time">The Bridge</SectionTitle>
+    <SectionTitle sub={say("Live telemetry — all gauges update in real time")}>{say("The Bridge")}</SectionTitle>
 
     <CountdownTimer trip={ctx.trip}/>
 
     {/* ── Clickable stat cards ── */}
     <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(120px,1fr))",gap:12,marginBottom:24}}>
       {[
-        {label:"Crew",       val:uList.length,                                        emoji:"👓", color:"#50C8FF", glow:"#50C8FF", nav:"deckhands", section:"crew"},
-        {label:"Open Duties",val:openDuties,                                          emoji:"🪣", color:"#B79CFF", glow:"#B79CFF", nav:"deckhands", section:"duties",
-          sub:dutySlots.length?`You signed up for ${myDuties}`:"No duties set up yet"},
-        {label:"Cargo Hold", val:realGames.length,                                    emoji:"🎲", color:"#FFD060", glow:"#FFD060", nav:"games", sub:`You added ${myGames}`},
-        {label:"Votes",      val:gList.reduce((s,g)=>s+(g.likes?.length||0),0),      emoji:"❤️", color:"#FF6070", glow:"#FF6070", nav:"games", sub:`You cast ${myVotes}`},
-        {label:"Provisions", val:fList.length,                                        emoji:"🍲", color:"#70DD80", glow:"#70DD80", nav:"potluck", sub:`You added ${myFood}`},
-        {label:"Gear",       val:sList.length,                                        emoji:"⚙️", color:"#ee7b2e", glow:"#ee7b2e", nav:"potluck", sub:`You added ${mySupplies}`},
+        {label:say("Crew"), val:uList.length,                                        emoji:G.crew, color:T.statSky, glow:T.statSky, nav:"deckhands", section:"crew"},
+        {label:say("Open Duties"),val:openDuties,                                          emoji:G.duty, color:T.statViolet, glow:T.statViolet, nav:"deckhands", section:"duties",
+          sub:dutySlots.length?`You signed up for ${myDuties}`:say("No duties set up yet")},
+        {label:say("Cargo Hold"), val:realGames.length,                                    emoji:"🎲", color:T.statGold, glow:T.statGold, nav:"games", sub:`You added ${myGames}`},
+        {label:"Votes",      val:gList.reduce((s,g)=>s+(g.likes?.length||0),0),      emoji:"❤️", color:T.statRuby, glow:T.statRuby, nav:"games", sub:`You cast ${myVotes}`},
+        {label:"Provisions", val:fList.length,                                        emoji:"🍲", color:T.statLeaf, glow:T.statLeaf, nav:"potluck", sub:`You added ${myFood}`},
+        {label:"Gear",       val:sList.length,                                        emoji:G.pack, color:T.statEmber, glow:T.statEmber, nav:"potluck", sub:`You added ${mySupplies}`},
       ].map(s=>(
         <div key={s.label}
           onClick={()=>s.nav&&(s.section?setView(s.nav,{section:s.section}):setView(s.nav))}
@@ -3649,7 +3729,7 @@ export function Dashboard({ctx}){
     <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(260px,1fr))",gap:18,marginBottom:20}}>
       {/* Provisions overview */}
       <Card style={{background:T.bgMid}}>
-        <h3 style={{fontFamily:"'Cinzel',serif",fontSize:12,color:T.amber,marginBottom:14,letterSpacing:".05em"}}><i className="ti ti-tool-kitchen-2"/> Galley Manifest</h3>
+        <h3 style={{fontFamily:"'Cinzel',serif",fontSize:12,color:T.amber,marginBottom:14,letterSpacing:".05em"}}><i className="ti ti-tool-kitchen-2"/> {say("Galley Manifest")}</h3>
         {fList.length===0&&sList.length===0?<p style={{color:T.hint,fontSize:13,textAlign:"center",padding:"14px 0"}}>No provisions logged</p>:<>
           {topCats.length>0&&<div style={{marginBottom:12}}>
             <span style={{fontSize:10,color:T.muted,fontWeight:600,display:"block",marginBottom:7,textTransform:"uppercase",letterSpacing:".06em"}}>Food by category</span>
@@ -3680,10 +3760,10 @@ export function Dashboard({ctx}){
         {/* Header */}
         <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:14}}>
           <h3 style={{fontFamily:"'Cinzel',serif",fontSize:12,color:T.amber,letterSpacing:".05em"}}>
-            <i className="ti ti-users"/> Crew Roster
+            <i className="ti ti-users"/> {say("Crew Roster")}
           </h3>
           <div style={{display:"flex",alignItems:"center",gap:8}}>
-            <span style={{fontFamily:"'Cinzel',serif",fontSize:11,color:T.muted,letterSpacing:".04em"}}>ABOARD:</span>
+            <span style={{fontFamily:"'Cinzel',serif",fontSize:11,color:T.muted,letterSpacing:".04em"}}>{say("ABOARD:")}</span>
             <div style={{display:"flex",alignItems:"center",justifyContent:"center",minWidth:36,height:36,borderRadius:6,
               background:T.amberSoft,border:`2px solid ${T.border2}`,boxShadow:`0 0 10px ${T.amber}55`}}>
               <span style={{fontFamily:"'Cinzel',serif",fontSize:18,fontWeight:700,color:T.amberGlow,
@@ -3713,7 +3793,7 @@ export function Dashboard({ctx}){
         {/* Tap to view */}
         <div style={{textAlign:"center",fontSize:11,color:T.amber,fontFamily:"'Cinzel',serif",fontWeight:700,
           letterSpacing:".06em",padding:"6px 0",borderTop:`1px solid ${T.border}`,marginTop:4}}>
-          TAP TO VIEW DECK HANDS →
+          {say("TAP TO VIEW DECK HANDS →")}
         </div>
       </div>
 
@@ -3907,7 +3987,7 @@ export function GameChest({ctx}){
       showToast("Game updated! ✏️");
     } else {
       await doSaveGame({id:uid(),...gameData,ownerId:authUser.uid,likes:[],isRequest:false});
-      showToast("Game loaded into the hold! 🎲");
+      showToast(say("Game loaded into the hold! 🎲"));
     }
     closeAll();
   };
@@ -3932,9 +4012,9 @@ export function GameChest({ctx}){
   return <div className="cc-fade">
     {/* Header */}
     <div style={{display:"flex",alignItems:"flex-start",justifyContent:"space-between",marginBottom:16,flexWrap:"wrap",gap:10}}>
-      <SectionTitle sub={`${realGames.length} game${realGames.length!==1?"s":""} · ${requests.length} requested`}>Cargo Hold</SectionTitle>
+      <SectionTitle sub={`${realGames.length} game${realGames.length!==1?"s":""} · ${requests.length} requested`}>{say("Cargo Hold")}</SectionTitle>
       <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
-        <Btn onClick={openAdd}  size="sm"><i className="ti ti-plus"/> Load Cargo</Btn>
+        <Btn onClick={openAdd}  size="sm"><i className="ti ti-plus"/> {say("Load Cargo")}</Btn>
         <Btn onClick={()=>{setShowReq(!showReq);setShowAdd(false);}} variant="ghost" size="sm"><i className="ti ti-message-plus"/> Request Game</Btn>
         <Btn onClick={()=>{setShowAI(!showAI);setShowAdd(false);setShowReq(false);}} variant="ghost" size="sm" style={{borderColor:showAI?T.amber:undefined,color:showAI?T.amber:T.text}}>🤖 Recommend</Btn>
       </div>
@@ -3944,7 +4024,7 @@ export function GameChest({ctx}){
     {showAdd&&<Card ref={addFormRef} style={{marginBottom:20,border:`2.5px solid ${T.amber}88`,background:T.bgMid}}>
       <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:14,flexWrap:"wrap",gap:8}}>
         <h3 style={{fontFamily:"'Cinzel',serif",fontSize:13,color:T.amber,letterSpacing:".04em"}}>
-          {editGame?"⚙️ Modify Cargo Entry":"📦 New Cargo Entry"}
+          {editGame?`${G.spark} ${say("Modify Cargo Entry")}`:say("📦 New Cargo Entry")}
         </h3>
         {!editGame&&<>
           <input ref={photoRef} type="file" accept="image/*" capture="environment" style={{display:"none"}}
@@ -3964,7 +4044,7 @@ export function GameChest({ctx}){
               color:T.steam,cursor:scanning?"wait":"pointer",display:"flex",alignItems:"center",gap:6,
               boxShadow:scanning?undefined:`0 0 10px ${T.steam}33`,transition:"all .2s"}}>
             {scanning
-              ? <><span style={{display:"inline-block",animation:"ccSpin 1s linear infinite"}}>⚙️</span> Scanning…</>
+              ? <><span style={{display:"inline-block",animation:"ccSpin 1s linear infinite"}}>{G.spark}</span> Scanning…</>
               : <><i className="ti ti-camera" style={{fontSize:14}}/> Scan Box</>}
           </button>
         </>}
@@ -3997,7 +4077,7 @@ export function GameChest({ctx}){
           />
           {lookingUp&&<div style={{position:"absolute",right:10,top:"50%",transform:"translateY(-50%)",
             fontSize:11,color:T.steam,display:"flex",alignItems:"center",gap:4}}>
-            <span style={{display:"inline-block",animation:"ccSpin 1s linear infinite"}}>⚙️</span>
+            <span style={{display:"inline-block",animation:"ccSpin 1s linear infinite"}}>{G.spark}</span>
           </div>}
         </div>
         {bggCandidates.length>0&&<div style={{gridColumn:"1/-1",display:"flex",flexWrap:"wrap",alignItems:"center",gap:6}}>
@@ -4049,7 +4129,7 @@ export function GameChest({ctx}){
       </div>
       <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
         <Btn variant="ghost" onClick={closeAll} size="sm">Cancel</Btn>
-        <Btn onClick={save} disabled={!form.name.trim()} size="sm">{editGame?"Save Changes":"Load into Hold"}</Btn>
+        <Btn onClick={save} disabled={!form.name.trim()} size="sm">{editGame?"Save Changes":say("Load into Hold")}</Btn>
       </div>
     </Card>}
 
@@ -4058,7 +4138,7 @@ export function GameChest({ctx}){
       <h3 style={{fontFamily:"'Cinzel',serif",fontSize:13,color:T.copper,marginBottom:14,letterSpacing:".04em"}}>
         📜 Request a Game
       </h3>
-      <p style={{fontSize:12,color:T.muted,marginBottom:12}}>Don't own it but want to play it? Log a request and the crew can vote!</p>
+      <p style={{fontSize:12,color:T.muted,marginBottom:12}}>{say("Don't own it but want to play it? Log a request and the crew can vote!")}</p>
       <div style={{display:"flex",flexDirection:"column",gap:12,marginBottom:12}}>
         <Inp label="Game name *" placeholder="e.g. Gloomhaven" value={reqName} onChange={e=>setReqName(e.target.value)}/>
         {reqName.trim()&&<div style={{display:"flex",alignItems:"center",gap:8,padding:"7px 10px",background:T.copperSoft,border:`2px solid ${T.copper}66`,borderRadius:6}}>
@@ -4141,7 +4221,7 @@ export function GameChest({ctx}){
       ?<div style={{textAlign:"center",padding:"48px 0",color:T.hint}}>
         <i className="ti ti-chess" style={{fontSize:40,display:"block",marginBottom:10,color:T.border2}}/>
         <p style={{fontSize:13,fontFamily:"'Cinzel',serif",color:T.muted}}>
-          {search?"No games match your search.":filter==="liked"?"No votes cast yet.":"The hold is empty!"}
+          {search?"No games match your search.":filter==="liked"?"No votes cast yet.":say("The hold is empty!")}
         </p>
         {search&&<button onClick={()=>setSearch("")} style={{marginTop:10,fontFamily:"'Cinzel',serif",fontSize:12,color:T.amber,background:"none",border:"none",cursor:"pointer",textDecoration:"underline"}}>Clear search</button>}
       </div>
@@ -4269,7 +4349,7 @@ export function GameChest({ctx}){
                   <IconBtn onClick={()=>openEdit(g)} title="Edit this game entry">
                     <i className="ti ti-pencil" style={{fontSize:12}}/> Edit
                   </IconBtn>
-                  <IconBtn onClick={()=>doDelGame(g.id)} danger title="Remove from cargo hold">
+                  <IconBtn onClick={()=>doDelGame(g.id)} danger title={say("Remove from cargo hold")}>
                     <i className="ti ti-trash" style={{fontSize:12}}/> Remove
                   </IconBtn>
                 </>}
@@ -4427,14 +4507,14 @@ export function Provisions({ctx}){
   const save=async()=>{
     if(!iname.trim())return;
     const item={id:uid(),name:iname.trim(),category:icat,notes:inotes.trim(),ownerId:authUser.uid,...(isFood?{serves:iserves}:{})};
-    if(isFood){await doSaveFood(item);showToast("Provision stowed! 🍲");}
-    else{await doSaveSupply(item);showToast("Gear loaded! ⚙️");}
+    if(isFood){await doSaveFood(item);showToast(say("Provision stowed! 🍲"));}
+    else{await doSaveSupply(item);showToast(`${say("Gear loaded!")} ${G.pack}`);}
     setIname(""); setInotes(""); setIserves(""); setShowAdd(false);
   };
 
   const myItems=items.filter(i=>i.ownerId===authUser?.uid);
   const rowProps={chipCol,cats:CATS,isFood,canEdit:!!isAdmin,
-    onSave:async it=>{ await (isFood?doSaveFood(it):doSaveSupply(it)); showToast(isFood?"Provision updated! 🍲":"Gear updated! ⚙️"); },
+    onSave:async it=>{ await (isFood?doSaveFood(it):doSaveSupply(it)); showToast(isFood?say("Provision updated! 🍲"):`Gear updated! ${G.pack}`); },
     onDelete:id=>isFood?doDelFood(id):doDelSupply(id)};
   const byUser=Object.values(users)
     .filter(u=>u.id!==authUser?.uid)
@@ -4443,14 +4523,14 @@ export function Provisions({ctx}){
 
   return (
     <div className="cc-fade">
-      <SectionTitle sub="Coordinate food and gear for the voyage">The Galley</SectionTitle>
+      <SectionTitle sub={say("Coordinate food and gear for the voyage")}>{say("The Galley")}</SectionTitle>
 
       {/* Sub-tabs */}
       <div style={{display:"flex",gap:6,marginBottom:20,flexWrap:"wrap"}}>
         {[
           ["food",    "🍲 Provisions",   Object.values(food).length],
-          ["supplies","⚙️ Gear",          Object.values(supplies).length],
-          ["menu",    "🍽️ Voyage Menu",   Object.values(voyageMenu).length],
+          ["supplies",`${G.pack} Gear`,          Object.values(supplies).length],
+          ["menu",    `🍽️ ${say("Voyage Menu")}`,   Object.values(voyageMenu).length],
         ].map(([id,label,count])=>{
           const isActive=tab===id;
           const col=id==="menu"?T.steam:id==="supplies"?T.copper:T.amber;
@@ -4479,11 +4559,11 @@ export function Provisions({ctx}){
               ? <button onClick={()=>setShowAdd(true)}
                   style={{width:"100%",background:"none",border:"none",cursor:"pointer",display:"flex",alignItems:"center",gap:8,
                     color:accent,fontFamily:"'Cinzel',serif",fontSize:13,fontWeight:700,letterSpacing:".04em"}}>
-                  <i className="ti ti-plus" style={{fontSize:16}}/> Stow {isFood?"a provision":"some gear"}
+                  <i className="ti ti-plus" style={{fontSize:16}}/> {isFood?say("Stow a provision"):say("Stow some gear")}
                 </button>
               : <>
                   <h3 style={{fontFamily:"'Cinzel',serif",fontSize:13,color:accent,marginBottom:14,letterSpacing:".04em"}}>
-                    {isFood?"🍲 Stow a Provision":"⚙️ Load Gear"}
+                    {isFood?say("🍲 Stow a Provision"):`${G.pack} ${say("Load Gear")}`}
                   </h3>
                   <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(160px,1fr))",gap:12,marginBottom:12}}>
                     <Inp label={isFood?"Dish / drink *":"Item name *"}
@@ -4499,7 +4579,7 @@ export function Provisions({ctx}){
                   </div>
                   <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
                     <Btn variant="ghost" onClick={()=>setShowAdd(false)} size="sm">Cancel</Btn>
-                    <Btn onClick={save} disabled={!iname.trim()} size="sm" style={{background:accent,color:"#111827"}}>Stow</Btn>
+                    <Btn onClick={save} disabled={!iname.trim()} size="sm" style={{background:accent,color:T.onAccent}}>{say("Stow")}</Btn>
                   </div>
                 </>
             }
@@ -4507,13 +4587,13 @@ export function Provisions({ctx}){
 
           {/* My items */}
           <h3 style={{fontFamily:"'Cinzel',serif",fontSize:13,color:T.text,marginBottom:11,letterSpacing:".03em"}}>
-            My manifest{" "}
+            {say("My manifest")}{" "}
             {myItems.length>0 && <span style={{fontSize:11,color:T.hint,fontWeight:400}}>({myItems.length})</span>}
           </h3>
           {myItems.length===0
             ? <div style={{background:T.surface2,borderRadius:8,border:`1.5px dashed ${T.border}`,padding:"20px",
                 textAlign:"center",color:T.hint,marginBottom:18}}>
-                <p style={{fontSize:13,fontFamily:"'Cinzel',serif"}}>{isFood?"Nothing stowed yet.":"No gear loaded."}</p>
+                <p style={{fontSize:13,fontFamily:"'Cinzel',serif"}}>{isFood?say("Nothing stowed yet."):say("No gear loaded.")}</p>
               </div>
             : <div style={{display:"flex",flexDirection:"column",gap:8,marginBottom:20}}>
                 {myItems.map(item=><GalleyItemRow key={item.id} item={item} variant="mine" canDelete={canManage(item,authUser?.uid,isAdmin)} {...rowProps}/>)}
@@ -4522,7 +4602,7 @@ export function Provisions({ctx}){
 
           {/* Crew manifest */}
           <h3 style={{fontFamily:"'Cinzel',serif",fontSize:13,color:T.text,marginBottom:11,letterSpacing:".03em"}}>
-            Crew manifest{" "}
+            {say("Crew manifest")}{" "}
             {items.filter(i=>i.ownerId!==authUser?.uid).length>0 &&
               <span style={{fontSize:11,color:T.hint,fontWeight:400}}>
                 ({items.filter(i=>i.ownerId!==authUser?.uid).length} items)
@@ -4531,7 +4611,7 @@ export function Provisions({ctx}){
           {byUser.length===0
             ? <div style={{background:T.surface2,borderRadius:8,border:`1.5px dashed ${T.border}`,padding:"20px",
                 textAlign:"center",color:T.hint,fontSize:13,fontFamily:"'Cinzel',serif"}}>
-                Awaiting crew manifests
+                {say("Awaiting crew manifests")}
               </div>
             : byUser.map(({user,items:ui})=>{
                 const open=expanded[user.id]!==false;
@@ -4604,7 +4684,7 @@ function VoyageMenu({voyageMenu,users,authUser,doSaveMenuItem,doDelMenuItem,isAd
 
   return <div>
     <div style={{marginBottom:14,display:"flex",alignItems:"center",gap:8,flexWrap:"wrap"}}>
-      <span style={{fontFamily:"'Cinzel',serif",fontSize:12,color:T.amber,fontWeight:700,letterSpacing:".04em"}}><i className="ti ti-chef-hat"/> Voyage Menu</span>
+      <span style={{fontFamily:"'Cinzel',serif",fontSize:12,color:T.amber,fontWeight:700,letterSpacing:".04em"}}><i className="ti ti-chef-hat"/> {say("Voyage Menu")}</span>
       <span style={{fontSize:11,color:T.hint}}>— What's cooking each day?</span>
     </div>
 
@@ -4725,7 +4805,7 @@ export function CaptainsLog({ctx}){
   );
 
   return <div className="cc-fade">
-    <SectionTitle sub="Your crew record and personal preferences">Personal Log</SectionTitle>
+    <SectionTitle sub={say("Your crew record and personal preferences")}>{say("Personal Log")}</SectionTitle>
 
     {/* ── Secret role briefing (sealed until unlocked) ── */}
     <NarrativeDossier ctx={ctx}/>
@@ -4785,12 +4865,12 @@ export function CaptainsLog({ctx}){
           </div>}
         </div>}
         <div>
-          <span style={{fontSize:11,fontWeight:600,color:T.muted,textTransform:"uppercase",letterSpacing:".06em",display:"block",marginBottom:8}}>Crew Rank</span>
+          <span style={{fontSize:11,fontWeight:600,color:T.muted,textTransform:"uppercase",letterSpacing:".06em",display:"block",marginBottom:8}}>{say("Crew Rank")}</span>
           <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
             {Object.entries(CREW_RANKS).map(([r,rc])=>{const active=rank===r;return(
               <button key={r} onClick={()=>setRank(r)} style={{fontFamily:"'Cinzel',serif",fontSize:12,fontWeight:700,padding:"7px 16px",borderRadius:5,cursor:"pointer",border:`2px solid ${active?rc.border:T.border}`,background:active?rc.bg:"transparent",color:active?rc.text:T.muted,transition:"all .15s",display:"inline-flex",alignItems:"center",gap:5,boxShadow:active?`0 0 10px ${rc.glow}55`:undefined}}>
                 <span style={{fontSize:16}}>{rc.icon}</span>
-                <span>{r}</span>
+                <span>{say(r)}</span>
               </button>);})}
           </div>
         </div>
@@ -4800,10 +4880,10 @@ export function CaptainsLog({ctx}){
         </div>
         <BrassRule/>
         <Btn onClick={save} disabled={saving} style={{width:"100%",fontSize:14}}>
-          {saving?"Recording…":"⚙️ Update Ship's Log"}
+          {saving?"Recording…":`${G.spark} ${say("Update Ship's Log")}`}
         </Btn>
         <Btn variant="ghost" onClick={doLogout} style={{width:"100%",color:T.muted,fontSize:13}}>
-          <i className="ti ti-logout"/> Disembark
+          <i className="ti ti-logout"/> {say("Disembark")}
         </Btn>
       </div>
     </Card>
@@ -4814,7 +4894,7 @@ export function CaptainsLog({ctx}){
         <div style={{fontSize:28,flexShrink:0}}>🔔</div>
         <div style={{flex:1}}>
           <div style={{fontFamily:"'Cinzel',serif",fontSize:13,color:T.steam,fontWeight:700,marginBottom:3}}>Stay in the loop</div>
-          <div style={{fontSize:12,color:T.muted}}>Enable notifications to get updates when crew add games, sign up for duties, or the itinerary changes.</div>
+          <div style={{fontSize:12,color:T.muted}}>{say("Enable notifications to get updates when crew add games, sign up for duties, or the itinerary changes.")}</div>
         </div>
         <button onClick={requestPermission}
           style={{fontFamily:"'Cinzel',serif",fontSize:12,fontWeight:700,padding:"7px 16px",borderRadius:5,
@@ -4862,12 +4942,12 @@ export function CaptainsLog({ctx}){
       <div style={{display:"flex",flexDirection:"column",gap:20}}>
 
         {/* Deck hand assignments */}
-        <SectionRow emoji="⚙️" label="Duty Assignments" color={T.steam}
-          emptyMsg="No duties signed up yet — head to Deck Hands."
+        <SectionRow emoji={G.spark} label={say("Duty Assignments")} color={T.steam}
+          emptyMsg={say("No duties signed up yet — head to Deck Hands.")}
           items={mySlots.map(s=>({
             name: s.task,
             sub:  s.day,
-            badge: s.type==="prep"?"⚙️ Prep":"🧹 Cleanup",
+            badge: s.type==="prep"?`${G.spark} Prep`:"🧹 Cleanup",
             badgeBg: s.type==="prep"?T.steamSoft:T.copperSoft,
             badgeColor: s.type==="prep"?T.steam:T.copper,
             badgeBorder: s.type==="prep"?T.steam+"44":T.copper+"44",
@@ -4878,7 +4958,7 @@ export function CaptainsLog({ctx}){
 
         {/* Games */}
         <SectionRow emoji="🎲" label="My Games" color={T.amber}
-          emptyMsg="No games loaded — visit the Cargo Hold."
+          emptyMsg={say("No games loaded — visit the Cargo Hold.")}
           items={myGames.map(g=>{
             const cc=g.category?GAME_CAT_COLORS[g.category]:null;
             return {
@@ -4911,14 +4991,14 @@ export function CaptainsLog({ctx}){
         <BrassRule/>
 
         {/* Galley */}
-        <SectionRow emoji="🍲" label="Galley Provisions" color="#4ADE80"
-          emptyMsg="Nothing stowed yet — visit the Galley."
+        <SectionRow emoji="🍲" label={say("Galley Provisions")} color="#4ADE80"
+          emptyMsg={say("Nothing stowed yet — visit the Galley.")}
           items={myFood.map(f=>({name:f.name,sub:[f.category,f.serves?`Serves ${f.serves}`:"",f.notes].filter(Boolean).join(" · ")}))}
         />
 
         {/* Gear */}
-        <SectionRow emoji="⚙️" label="Gear & Supplies" color={T.muted}
-          emptyMsg="No gear loaded — visit the Galley."
+        <SectionRow emoji={G.pack} label="Gear & Supplies" color={T.muted}
+          emptyMsg={say("No gear loaded — visit the Galley.")}
           items={mySupplies.map(s=>({name:s.name,sub:[s.category,s.notes].filter(Boolean).join(" · ")}))}
         />
 
@@ -4983,7 +5063,7 @@ export function Itinerary({ctx}){
   const address = cottageAddress(itinMeta);
 
   return <div className="cc-fade">
-    <SectionTitle sub={`${tripPlace(trip)} · ${tripRange(trip)}, ${tripYear(trip)}`}>Voyage Itinerary</SectionTitle>
+    <SectionTitle sub={`${tripPlace(trip)} · ${tripRange(trip)}, ${tripYear(trip)}`}>{say("Voyage Itinerary")}</SectionTitle>
 
     {/* Location card */}
     <Card style={{background:T.bgMid,border:`1px solid ${T.border2}`,marginBottom:20}}>
@@ -4999,7 +5079,7 @@ export function Itinerary({ctx}){
           </a>
         </div>
         <div style={{background:T.surface2,border:`1px solid ${T.border}`,borderRadius:8,padding:"12px 18px",textAlign:"center",minWidth:140}}>
-          <div style={{fontSize:11,color:T.muted,textTransform:"uppercase",letterSpacing:".06em",marginBottom:4}}>Voyage Dates</div>
+          <div style={{fontSize:11,color:T.muted,textTransform:"uppercase",letterSpacing:".06em",marginBottom:4}}>{say("Voyage Dates")}</div>
           <div style={{fontFamily:"'Cinzel',serif",fontSize:14,color:T.amber,fontWeight:700}}>{tripRange(trip)}</div>
           <div style={{fontSize:11,color:T.hint,marginTop:2}}>{trip.dayCount} day{trip.dayCount!==1?"s":""} · {trip.dayCount-1} night{trip.dayCount!==2?"s":""}</div>
         </div>
@@ -5022,7 +5102,7 @@ export function Itinerary({ctx}){
 
     {/* Day-by-day timeline — driven by live Firestore data */}
     <h3 style={{fontFamily:"'Cinzel',serif",fontSize:14,color:T.amber,marginBottom:14,letterSpacing:".04em"}}>
-      <i className="ti ti-calendar" style={{marginRight:6}}/>Voyage Timeline
+      <i className="ti ti-calendar" style={{marginRight:6}}/>{say("Voyage Timeline")}
     </h3>
     <div style={{display:"flex",flexDirection:"column",gap:0}}>
       {allDays.map((day,i)=>(
@@ -5055,13 +5135,13 @@ export function Itinerary({ctx}){
 
     {/* Notes — check-in/out from Engine Room itinMeta */}
     <Card style={{background:T.bgMid,marginTop:20,border:`1px solid ${T.border}`}}>
-      <h4 style={{fontFamily:"'Cinzel',serif",fontSize:12,color:T.amber,marginBottom:10,letterSpacing:".04em"}}>⚙️ Notes</h4>
+      <h4 style={{fontFamily:"'Cinzel',serif",fontSize:12,color:T.amber,marginBottom:10,letterSpacing:".04em"}}>{G.spark} Notes</h4>
       <div style={{display:"flex",flexDirection:"column",gap:7}}>
         {[
-          itinMeta.checkIn&&itinMeta.checkInDay ? `Check in from ${itinMeta.checkIn} on ${itinMeta.checkInDay}` : "Check-in time — set in Engine Room → Itinerary",
-          itinMeta.checkOut&&itinMeta.checkOutDay ? `Check out by ${itinMeta.checkOut} on ${itinMeta.checkOutDay}` : "Check-out time — set in Engine Room → Itinerary",
-          "All dietary needs listed in crew profiles — coordinate in the Galley",
-          itinMeta.parkingNote||"Parking available on site for all crew vehicles",
+          itinMeta.checkIn&&itinMeta.checkInDay ? `Check in from ${itinMeta.checkIn} on ${itinMeta.checkInDay}` : say("Check-in time — set in Engine Room → Itinerary"),
+          itinMeta.checkOut&&itinMeta.checkOutDay ? `Check out by ${itinMeta.checkOut} on ${itinMeta.checkOutDay}` : say("Check-out time — set in Engine Room → Itinerary"),
+          say("All dietary needs listed in crew profiles — coordinate in the Galley"),
+          say(itinMeta.parkingNote||"Parking available on site for all crew vehicles"),
         ].filter(Boolean).map((note,i)=>(
           <div key={i} style={{display:"flex",gap:8,alignItems:"flex-start"}}>
             <i className="ti ti-point-filled" style={{fontSize:10,color:T.amber,marginTop:4,flexShrink:0}}/>
@@ -5112,23 +5192,23 @@ export function DeckHands({ctx}){
   const daysWithSlots = days.filter(d=>Object.values(deckHands).some(s=>s.day===d.short));
   const shownDay = daysWithSlots.some(d=>d.short===activeDay) ? activeDay : (daysWithSlots[0]?.short ?? days[0].short);
 
-  if(!loaded) return <div className="cc-fade"><SectionTitle>Deck Hands</SectionTitle><Spinner label="Loading the roster…"/></div>;
-  if(initing) return <div className="cc-fade"><SectionTitle>Deck Hands</SectionTitle><Spinner label="Preparing the roster…"/></div>;
+  if(!loaded) return <div className="cc-fade"><SectionTitle>{say("Deck Hands")}</SectionTitle><Spinner label={say("Loading the roster…")}/></div>;
+  if(initing) return <div className="cc-fade"><SectionTitle>{say("Deck Hands")}</SectionTitle><Spinner label={say("Preparing the roster…")}/></div>;
 
   const uList = Object.values(users);
 
   return <div className="cc-fade">
-    <SectionTitle sub="Sign up for preparation and cleanup duties each day">Deck Hands</SectionTitle>
+    <SectionTitle sub={say("Sign up for preparation and cleanup duties each day")}>{say("Deck Hands")}</SectionTitle>
 
     <div id="section-duties" style={SECTION_ANCHOR}>
     {/* My assignments summary */}
     {mySlots.length>0&&<Card style={{background:T.bgMid,border:`1px solid ${T.amber}55`,marginBottom:20}}>
-      <h3 style={{fontFamily:"'Cinzel',serif",fontSize:13,color:T.amber,marginBottom:10,letterSpacing:".04em"}}>⚙️ My Duty Assignments</h3>
+      <h3 style={{fontFamily:"'Cinzel',serif",fontSize:13,color:T.amber,marginBottom:10,letterSpacing:".04em"}}>{G.spark} {say("My Duty Assignments")}</h3>
       <div style={{display:"flex",flexWrap:"wrap",gap:6}}>
         {mySlots.map(s=><div key={s.id} style={{background:T.amberSoft,border:`1px solid ${T.amber}`,borderRadius:5,padding:"4px 10px",fontSize:12,color:T.amber,display:"flex",alignItems:"center",gap:6}}>
           <span style={{fontFamily:"'Cinzel',serif",fontWeight:600}}>{s.day}</span>
           <span style={{color:T.muted}}>·</span>
-          <span style={{color:s.type==="prep"?T.steam:T.copper}}>{s.type==="prep"?"⚙️ Prep":"🧹 Clean"}</span>
+          <span style={{color:s.type==="prep"?T.steam:T.copper}}>{s.type==="prep"?`${G.spark} Prep`:"🧹 Clean"}</span>
           <span style={{color:T.muted}}>·</span>
           <span>{s.task}</span>
           <button onClick={()=>doUnclaimSlot(s.id)} style={{background:"none",border:"none",cursor:"pointer",color:T.hint,fontSize:12,padding:"0 2px",marginLeft:2}} title="Unassign">✕</button>
@@ -5149,7 +5229,7 @@ export function DeckHands({ctx}){
     <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(280px,1fr))",gap:16}}>
       {/* Preparation */}
       <DeckSection
-        title="⚙️ Preparation" color={T.steam}
+        title={`${G.spark} Preparation`} color={T.steam}
         slots={slotsForDay(shownDay,"prep")}
         authUser={authUser} profile={profile} users={users}
         onClaim={doClaimSlot} onUnclaim={doUnclaimSlot}
@@ -5170,10 +5250,10 @@ export function DeckHands({ctx}){
     <Card style={{background:T.bgMid,marginTop:24,cursor:"default"}}>
       <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:14}}>
         <h3 style={{fontFamily:"'Cinzel',serif",fontSize:12,color:T.amber,letterSpacing:".05em"}}>
-          <i className="ti ti-users"/> Crew Roster
+          <i className="ti ti-users"/> {say("Crew Roster")}
         </h3>
         <div style={{display:"flex",alignItems:"center",gap:8}}>
-          <span style={{fontFamily:"'Cinzel',serif",fontSize:11,color:T.muted,letterSpacing:".04em"}}>ABOARD:</span>
+          <span style={{fontFamily:"'Cinzel',serif",fontSize:11,color:T.muted,letterSpacing:".04em"}}>{say("ABOARD:")}</span>
           <div style={{display:"flex",alignItems:"center",justifyContent:"center",minWidth:36,height:36,borderRadius:6,
             background:T.amberSoft,border:`2px solid ${T.border2}`,boxShadow:`0 0 10px ${T.amber}55`}}>
             <span style={{fontFamily:"'Cinzel',serif",fontSize:18,fontWeight:700,color:T.amberGlow,
@@ -5194,7 +5274,7 @@ export function DeckHands({ctx}){
                 <span style={{display:"inline-flex",alignItems:"center",gap:3,fontSize:10,padding:"2px 7px",borderRadius:3,
                   background:rc.bg,color:rc.text,border:`1px solid ${rc.border}`,fontFamily:"'Cinzel',serif",
                   fontWeight:700,letterSpacing:".04em",boxShadow:`0 0 6px ${rc.glow}44`,cursor:"help"}}>
-                  {rc.icon} {rank}
+                  {rc.icon} {say(rank)}
                 </span>
               </div>
               <div style={{display:"flex",alignItems:"center",gap:6,marginTop:3,flexWrap:"wrap"}}>
@@ -5248,7 +5328,7 @@ function DeckSection({title,color,slots,authUser,profile,users,onClaim,onUnclaim
             </div>}
             {claimed&&!claimer&&slot.claimedByName&&<div style={{fontSize:11,color:T.muted,marginTop:3}}>{slot.claimedByName}</div>}
           </div>
-          {!claimed&&<button onClick={()=>onClaim(slot.id,authUser.uid,profile?.name||"Crew")}
+          {!claimed&&<button onClick={()=>onClaim(slot.id,authUser.uid,profile?.name||say("Crew"))}
             style={{fontFamily:"'Cinzel',serif",fontSize:11,fontWeight:700,padding:"5px 12px",borderRadius:4,border:`1px solid ${color}`,background:"transparent",color,cursor:"pointer",flexShrink:0,transition:"all .15s"}}>
             Sign Up
           </button>}
@@ -5261,7 +5341,7 @@ function DeckSection({title,color,slots,authUser,profile,users,onClaim,onUnclaim
           </div>}
         </div>;
       })}
-      {slots.length===0&&<div style={{textAlign:"center",padding:"20px 0",color:T.hint,fontSize:13,fontFamily:"'Cinzel',serif"}}>Loading roster…</div>}
+      {slots.length===0&&<div style={{textAlign:"center",padding:"20px 0",color:T.hint,fontSize:13,fontFamily:"'Cinzel',serif"}}>{say("Loading roster…")}</div>}
     </div>
   </Card>;
 }
@@ -5351,7 +5431,7 @@ export function Manifest({ctx}){
         desc: finalDesc,
         amount: finalAmount,
         ownerId: authUser.uid,
-        ownerName: profile?.name || "Crew",
+        ownerName: profile?.name || say("Crew"),
         createdAt: Date.now(),
       });
       setDesc(""); setAmount(""); setAiScanned(false);
@@ -5366,7 +5446,7 @@ export function Manifest({ctx}){
 
   return (
     <div className="cc-fade">
-      <SectionTitle sub="Upload receipts and track shared expenses">Ship's Manifest</SectionTitle>
+      <SectionTitle sub="Upload receipts and track shared expenses">{say("Ship's Manifest")}</SectionTitle>
 
       {/* Upload card */}
       <Card style={{background:T.bgMid,border:`1px solid ${T.border2}`,marginBottom:22}}>
@@ -5395,7 +5475,7 @@ export function Manifest({ctx}){
             />
             {scanning&&<div style={{position:"absolute",right:10,top:"50%",transform:"translateY(-50%)",
               fontSize:11,color:T.steam,fontFamily:"'Cinzel',serif",display:"flex",alignItems:"center",gap:4}}>
-              <span style={{display:"inline-block",animation:"ccSpin 1s linear infinite"}}>⚙️</span> Scanning…
+              <span style={{display:"inline-block",animation:"ccSpin 1s linear infinite"}}>{G.spark}</span> Scanning…
             </div>}
             {aiScanned&&!scanning&&<div style={{position:"absolute",right:10,top:"50%",transform:"translateY(-50%)",
               fontSize:11,color:"#4ADE80",fontFamily:"'Cinzel',serif",display:"flex",alignItems:"center",gap:3}}>
@@ -5492,7 +5572,7 @@ export function Manifest({ctx}){
                        onMouseLeave={e=>e.target.style.transform="scale(1)"}/>
                     :<div style={{position:"absolute",inset:0,display:"flex",alignItems:"center",justifyContent:"center",color:T.hint,fontSize:32}}>📄</div>
                   }
-                  <div style={{position:"absolute",top:6,right:6,background:"rgba(17,24,39,.8)",borderRadius:4,padding:"2px 7px",fontSize:10,color:T.amber,fontFamily:"'Cinzel',serif",fontWeight:700}}>
+                  <div style={{position:"absolute",top:6,right:6,background:"rgba(0,0,0,.65)",borderRadius:4,padding:"2px 7px",fontSize:10,color:T.amber,fontFamily:"'Cinzel',serif",fontWeight:700}}>
                     🔍 View
                   </div>
                 </div>
@@ -5634,9 +5714,9 @@ export function EngineRoom({ctx}){
   const waitingClaims=Object.values(ctx.missionClaims||{}).filter(c=>c?.status==="pending").length;
   return(
     <div className="cc-fade">
-      <SectionTitle sub="Manage itinerary days and deck hand duties">Engine Room</SectionTitle>
+      <SectionTitle sub={say("Manage itinerary days and deck hand duties")}>{say("Engine Room")}</SectionTitle>
       <div style={{display:"flex",gap:8,marginBottom:22,flexWrap:"wrap"}}>
-        {[["itinerary","🗓 Itinerary Days"],["deckslots","⚙️ Deck Hand Slots"],["deposits","💰 Deposits"],["ranks","⚓ Crew Ranks"],["notify","📨 Notify"],["costs","🧮 Cost Calculator"],["bgg","📚 BGG Index"],["narrative","🎭 Narrative Roles"],["claims",`📸 Mission Claims${waitingClaims?` (${waitingClaims})`:""}`],["victory","🏆 Team Victory"],["tour","👋 Welcome Tour"],["trips","🧭 Trips"]].map(([id,label])=>(
+        {[["itinerary","🗓 Itinerary Days"],["deckslots",`${G.spark} ${say("Deck Hand Slots")}`],["deposits","💰 Deposits"],["ranks",`${G.anchor} ${say("Crew Ranks")}`],["notify","📨 Notify"],["costs","🧮 Cost Calculator"],["bgg","📚 BGG Index"],["narrative","🎭 Narrative Roles"],["claims",`📸 Mission Claims${waitingClaims?` (${waitingClaims})`:""}`],["victory","🏆 Team Victory"],["tour","👋 Welcome Tour"],["trips","🧭 Trips"]].map(([id,label])=>(
           <button key={id} onClick={()=>setTab(id)} style={{fontFamily:"'Cinzel',serif",fontSize:12,fontWeight:700,padding:"7px 16px",borderRadius:5,cursor:"pointer",border:`2px solid ${tab===id?T.amber:T.border}`,background:tab===id?T.amberSoft:"transparent",color:tab===id?T.amber:T.muted,transition:"all .15s"}}>{label}</button>
         ))}
       </div>
@@ -5690,7 +5770,7 @@ function ClaimRow({claim,users,attempt,onReview,story}){
     <div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap",marginBottom:8}}>
       <Avatar name={claimant?.name} picture={claimant?.picture} size={32}/>
       <div style={{flex:1,minWidth:140}}>
-        <div style={{fontFamily:"'Cinzel',serif",fontSize:13,fontWeight:700,color:T.text}}>{claimant?.name||"Former crew member"}</div>
+        <div style={{fontFamily:"'Cinzel',serif",fontSize:13,fontWeight:700,color:T.text}}>{claimant?.name||say("Former crew member")}</div>
         <div style={{fontSize:11,color:fac?.color||T.muted}}>{role?`${role.icon} ${role.title}`:"No role"}</div>
       </div>
       <div style={{textAlign:"right"}}>
@@ -5709,7 +5789,7 @@ function ClaimRow({claim,users,attempt,onReview,story}){
         return <div key={i} data-testid="claim-slot" style={{fontSize:12,color:T.text,display:"flex",gap:8,alignItems:"baseline",flexWrap:"wrap"}}>
           <span style={{color:ok?"#4ADE80":T.danger,fontWeight:700}}>{ok?"✓":"✗"}</span>
           <span style={{color:T.muted}}>{sl.label}:</span>
-          <strong>{picked?.name||"Former crew member"}</strong>
+          <strong>{picked?.name||say("Former crew member")}</strong>
           <span style={small}>{ok?"matches":`actually ${actual?actual.title:"no role"}`}</span>
         </div>;
       })}
@@ -5774,7 +5854,7 @@ export function ClaimsReview({ctx}){
           const ok=c.status==="approved";
           return <div key={c.id} style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap",padding:"7px 10px",borderRadius:6,background:T.bgMid,border:`1px solid ${T.border}`}}>
             <span style={{fontSize:12,fontWeight:700,color:ok?"#4ADE80":T.danger}}>{ok?"✓ Approved":"✗ Rejected"}</span>
-            <span style={{flex:1,minWidth:100,fontSize:12,color:T.text}}>{users?.[c.claimantId]?.name||"Former crew member"}</span>
+            <span style={{flex:1,minWidth:100,fontSize:12,color:T.text}}>{users?.[c.claimantId]?.name||say("Former crew member")}</span>
             {c.reviewNote&&<span style={{fontSize:11,color:T.muted,fontStyle:"italic"}}>"{c.reviewNote}"</span>}
             {c.uncounted&&<span style={{fontSize:11,color:T.hint}}>(attempt returned)</span>}
             {c.status==="rejected"&&!c.uncounted&&doForgiveClaimAttempt&&<button type="button" onClick={()=>doForgiveClaimAttempt(c)}
@@ -5943,7 +6023,7 @@ export function TeamVictoryManager({ctx}){
 }
 
 // ── Trips (Engine Room): start a new one, look back at old ones ───────────────
-const dateInput = {width:"100%",fontFamily:"inherit",fontSize:14,padding:"8px 10px",borderRadius:6,border:`2px solid ${T.border2}`,background:T.surface2,color:T.text,outline:"none",boxSizing:"border-box",colorScheme:"dark"};
+const dateInput = () => ({width:"100%",fontFamily:"inherit",fontSize:14,padding:"8px 10px",borderRadius:6,border:`2px solid ${T.border2}`,background:T.surface2,color:T.text,outline:"none",boxSizing:"border-box",colorScheme:"dark"});
 
 export function TripManager({ctx}){
   const {users,isAdmin,itinMeta,doStartNewTrip,tripLoaded}=ctx;
@@ -5963,7 +6043,7 @@ export function TripManager({ctx}){
   const loadPast=()=>fetchTripArchives().then(setPast,e=>{ console.error("[trip] list failed:",e); setPast(false); });
   useEffect(()=>{ if(isAdmin) loadPast(); },[isAdmin,trip.id]);
 
-  if(!isAdmin) return <p style={{fontSize:13,color:T.muted}}>Only an admin can manage trips. Tick Admin next to your name in Crew Ranks first.</p>;
+  if(!isAdmin) return <p style={{fontSize:13,color:T.muted}}>{say("Only an admin can manage trips. Tick Admin next to your name in Crew Ranks first.")}</p>;
 
   const dayCount=Number(form.dayCount);
   const start=parseTripDate(form.startDate);
@@ -6010,18 +6090,18 @@ export function TripManager({ctx}){
         <Inp label="Trip name" aria-label="Trip name" placeholder={next.name} value={form.name} onChange={e=>set("name",e.target.value)}/>
         <Inp label="Cottage name" aria-label="Cottage name" value={form.place} onChange={e=>set("place",e.target.value)}/>
         <div style={{gridColumn:"1/-1"}}><Inp label="Cottage address" aria-label="Cottage address" value={form.address} onChange={e=>set("address",e.target.value)}/></div>
-        <label><span style={label}>First day</span><input type="date" aria-label="First day" value={form.startDate} onChange={e=>set("startDate",e.target.value)} style={dateInput}/></label>
-        <label><span style={label}>Number of days</span><input type="number" aria-label="Number of days" min={1} max={MAX_TRIP_DAYS} value={form.dayCount} onChange={e=>set("dayCount",e.target.value)} style={dateInput}/></label>
-        <label><span style={label}>Departure time</span><input type="time" aria-label="Departure time" value={form.departureTime} onChange={e=>set("departureTime",e.target.value)} style={dateInput}/></label>
+        <label><span style={label}>First day</span><input type="date" aria-label="First day" value={form.startDate} onChange={e=>set("startDate",e.target.value)} style={dateInput()}/></label>
+        <label><span style={label}>Number of days</span><input type="number" aria-label="Number of days" min={1} max={MAX_TRIP_DAYS} value={form.dayCount} onChange={e=>set("dayCount",e.target.value)} style={dateInput()}/></label>
+        <label><span style={label}>Departure time</span><input type="time" aria-label="Departure time" value={form.departureTime} onChange={e=>set("departureTime",e.target.value)} style={dateInput()}/></label>
       </div>
       <label style={{display:"block",marginBottom:14,maxWidth:260}}><span style={label}>Story theme</span>
-        <select aria-label="Story theme" value={next.theme} onChange={e=>set("theme",e.target.value)} style={dateInput}>
+        <select aria-label="Story theme" value={next.theme} onChange={e=>set("theme",e.target.value)} style={dateInput()}>
           {Object.values(STORIES).map(x=><option key={x.key} value={x.key}>{x.name}</option>)}
         </select>
       </label>
       <p style={{fontSize:12,color:T.hint,margin:"-8px 0 14px",lineHeight:1.5}}>
-        Sets the factions, secret roles, welcome tour and chat voice. Page names and colours stay the same. To show the crew the
-        new tour, use Welcome Tour afterwards.
+        Sets the look (colours, icons, background and page names), the factions, secret roles, welcome tour and chat voice.{" "}
+        {say("To show the crew the new tour, use Welcome Tour afterwards.")}
       </p>
       {valid&&<p style={{fontSize:12,color:T.hint,margin:"0 0 14px"}}>New dates: {tripRange(next)}, {tripYear(next)}</p>}
 
@@ -6029,16 +6109,16 @@ export function TripManager({ctx}){
         <legend style={{...label,marginBottom:0,padding:"0 4px"}}>Who attended {trip.name}? ({attendees.length} of {crew.length})</legend>
         <div style={{display:"flex",flexWrap:"wrap",gap:"6px 16px"}}>
           {crew.map(u=><label key={u.id} style={{display:"inline-flex",alignItems:"center",gap:6,fontSize:13,color:T.text,cursor:"pointer"}}>
-            <input type="checkbox" checked={!absent.includes(u.id)} aria-label={`Attended: ${u.name||"crew member"}`}
+            <input type="checkbox" checked={!absent.includes(u.id)} aria-label={`Attended: ${u.name||say("crew member")}`}
               onChange={e=>setAbsent(a=>e.target.checked?a.filter(x=>x!==u.id):[...a,u.id])} style={{accentColor:T.amber}}/>
-            {u.name||"Crew member"}
+            {u.name||say("Crew member")}
           </label>)}
         </div>
       </fieldset>
 
       <div style={{fontSize:12,color:T.muted,lineHeight:1.6,marginBottom:14}}>
-        <div><strong style={{color:T.text}}>Archived:</strong> crew record, games, food and gear, voyage menu, duties, itinerary, receipts, costs and the secret-role game.</div>
-        <div><strong style={{color:T.text}}>Kept:</strong> crew accounts, ranks and admins, the duty task list, cottage and check-in details.</div>
+        <div><strong style={{color:T.text}}>Archived:</strong> {say("crew record, games, food and gear, voyage menu, duties, itinerary, receipts, costs and the secret-role game.")}</div>
+        <div><strong style={{color:T.text}}>Kept:</strong> {say("crew accounts, ranks and admins, the duty task list, cottage and check-in details.")}</div>
         <div><strong style={{color:T.text}}>Starts empty:</strong> everything else, including sign-ups, votes, deposits and roles.</div>
       </div>
 
@@ -6048,8 +6128,8 @@ export function TripManager({ctx}){
       {step>0&&<div role="alertdialog" aria-label="Confirm new trip" style={{border:`1.5px solid ${T.danger}55`,background:T.dangerBg,borderRadius:6,padding:"12px 14px"}}>
         {step===1?<>
           <div style={{fontSize:12,color:T.text,marginBottom:10,lineHeight:1.5}}>
-            Archive <strong>{trip.name}</strong> and start <strong>{next.name}</strong> ({tripRange(next)}, {tripYear(next)}, {storyOf(next).name})? This
-            clears the current trip for the whole crew.
+            Archive <strong>{trip.name}</strong> and start <strong>{next.name}</strong> ({tripRange(next)}, {tripYear(next)}, {storyOf(next).name})?{" "}
+            {say("This clears the current trip for the whole crew.")}
           </div>
           <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
             <Btn size="sm" variant="danger" onClick={()=>setStep(2)}>Yes, continue</Btn>
@@ -6092,7 +6172,7 @@ function TripArchiveView({trip,data}){
   if(data===null) return <p style={{fontSize:12,color:T.hint,marginTop:10}}>Opening the archive…</p>;
   if(data===false) return <p style={{fontSize:12,color:T.danger,marginTop:10}}>This trip could not be read.</p>;
   const people=Object.fromEntries(data.users.map(u=>[u.id,u]));
-  const nameOf=id=>people[id]?.name||trip.attendees?.find(a=>a.id===id)?.name||"Crew member";
+  const nameOf=id=>people[id]?.name||trip.attendees?.find(a=>a.id===id)?.name||say("Crew member");
   const section=(title,rows)=><div style={{marginTop:14}}>
     <h5 style={{fontFamily:"'Cinzel',serif",fontSize:11,color:T.amber,margin:"0 0 6px"}}>{title} ({rows.length})</h5>
     {rows.length?<ul style={{margin:0,paddingLeft:18,fontSize:12,color:T.muted,lineHeight:1.7}}>{rows.map((r,i)=><li key={i}>{r}</li>)}</ul>
@@ -6107,7 +6187,7 @@ function TripArchiveView({trip,data}){
   return <div>
     {section("Attended",(trip.attendees||[]).map(a=>{
       const u=people[a.id]||{};
-      return [a.name, u.crewRank, u.deposit?"deposit paid":null, storyOf(trip).roles[u.narrativeRole]?.title,
+      return [a.name, u.crewRank&&say(u.crewRank), u.deposit?"deposit paid":null, storyOf(trip).roles[u.narrativeRole]?.title,
         u.gamesPlayed?.length?`played ${u.gamesPlayed.join(", ")}`:null].filter(Boolean).join(" · ");
     }))}
     {section("Location",[trip.place, trip.address, settings.itinMeta?.checkInDay&&`Check in ${settings.itinMeta.checkIn} on ${settings.itinMeta.checkInDay}`,
@@ -6116,8 +6196,8 @@ function TripArchiveView({trip,data}){
     {section("Games",data.games.map(g=>`${g.name}${g.isRequest?" (requested)":""}${by(g)}${g.likes?.length?` · ${g.likes.length} votes`:""}`))}
     {section("Food",data.food.map(f=>`${f.name}${by(f)}`))}
     {section("Gear",data.supplies.map(f=>`${f.name}${by(f)}`))}
-    {section("Voyage menu",data.voyageMenu.map(m=>`${m.day} ${m.meal}: ${m.dish}`))}
-    {section("Deck duties",duties.map(d=>`${d.day} · ${d.type==="prep"?"Prep":"Cleanup"} · ${d.task} — ${d.claimedByName||"unclaimed"}`))}
+    {section(say("Voyage menu"),data.voyageMenu.map(m=>`${m.day} ${m.meal}: ${m.dish}`))}
+    {section(say("Deck duties"),duties.map(d=>`${d.day} · ${d.type==="prep"?"Prep":"Cleanup"} · ${d.task} — ${d.claimedByName||"unclaimed"}`))}
     {section("Receipts",data.receipts.map(r=><span key={r.id}>{r.desc||"Receipt"}{r.amount?` · ${r.amount}`:""}{by(r)}
       {r.image&&<> · <details style={{display:"inline"}}><summary style={{display:"inline",cursor:"pointer",color:T.amber}}>photo</summary>
         <img src={r.image} alt={`Receipt: ${r.desc||""}`} style={{display:"block",maxWidth:"100%",maxHeight:360,marginTop:6,borderRadius:6}}/></details></>}</span>))}
@@ -6145,17 +6225,16 @@ export function WelcomeTourManager({ctx}){
   return <div>
     <h3 style={{fontFamily:"'Cinzel',serif",fontSize:14,color:T.amber,margin:"0 0 10px"}}>👋 Welcome Tour</h3>
     <p style={{fontSize:12,color:T.muted,marginBottom:16,lineHeight:1.6}}>
-      Replays the welcome tour for the whole crew. Each person sees it again the next time they open or reload the app, and it
-      stops once they finish or skip it.
+      {say("Replays the welcome tour for the whole crew. Each person sees it again the next time they open or reload the app, and it stops once they finish or skip it.")}
     </p>
 
     <Card style={{background:T.bgMid}}>
       <div style={{fontSize:13,color:T.text,marginBottom:14}}>
         {crew.length===0
-          ?"No crew have joined yet."
+          ?say("No crew have joined yet.")
           :waiting===0
-            ?`No one is waiting to see the tour (${crew.length} crew).`
-            :`${waiting} of ${crew.length} crew have the tour waiting.`}
+            ?say("No one is waiting to see the tour ({count} crew).",{count:crew.length})
+            :say("{waiting} of {count} crew have the tour waiting.",{waiting,count:crew.length})}
       </div>
 
       {!confirming
@@ -6164,7 +6243,7 @@ export function WelcomeTourManager({ctx}){
         </Btn>
         :<div role="alertdialog" aria-label="Confirm reset" style={{border:`1.5px solid ${T.danger}55`,background:T.dangerBg,borderRadius:6,padding:"12px 14px"}}>
           <div style={{fontSize:12,color:T.text,marginBottom:10,lineHeight:1.5}}>
-            Replay the tour for all {crew.length} crew members?
+            {say("Replay the tour for all {count} crew members?",{count:crew.length})}
           </div>
           <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
             <Btn variant="danger" disabled={busy} onClick={reset}>{busy?"Resetting…":"Yes, reset everyone"}</Btn>
@@ -6175,8 +6254,8 @@ export function WelcomeTourManager({ctx}){
       {result&&<div role="status" style={{marginTop:14,fontSize:12,lineHeight:1.5,
         color:result.failed.length?T.danger:"#4ADE80"}}>
         {result.failed.length
-          ?`⚠️ Reset ${result.done} of ${result.total} crew. Press the button again to retry the rest.`
-          :`✓ Reset for ${result.done} crew. They will see the tour the next time they open or reload the app.`}
+          ?say("⚠️ Reset {done} of {total} crew. Press the button again to retry the rest.",result)
+          :say("✓ Reset for {done} crew. They will see the tour the next time they open or reload the app.",result)}
       </div>}
     </Card>
   </div>;
@@ -6207,7 +6286,7 @@ export function NarrativeManager({ctx}){
       </button>
     </div>
     <p style={{fontSize:12,color:T.muted,marginBottom:20,lineHeight:1.6}}>
-      Assign each crew member a secret role. They will see their own dossier at the top of their <strong style={{color:T.amber}}>Personal Log</strong> — but never anyone else's. Roles can be reassigned at any time.
+      {say("Assign each crew member a secret role. They will see their own dossier at the top of their")} <strong style={{color:T.amber}}>{say("Personal Log")}</strong> — but never anyone else's. Roles can be reassigned at any time.
     </p>
 
     {/* Faction legend */}
@@ -6315,7 +6394,7 @@ export function rankSuspectScores(scores, users) {
   const rows = Object.entries(scores || {})
     .filter(([id, s]) => users?.[id] && s && Number.isInteger(s.checks) && s.checks > 0 && isCheckResult({ correct: s.bestCorrect, total: s.bestTotal }))
     .map(([id, s]) => ({
-      id, name: users[id].name || "Crew member", picture: users[id].picture,
+      id, name: users[id].name || say("Crew member"), picture: users[id].picture,
       checks: s.checks, bestCorrect: s.bestCorrect, bestTotal: s.bestTotal,
       solved: Number.isInteger(s.solvedInChecks), updatedAt: Number(s.updatedAt) || 0,
     }));
@@ -6341,7 +6420,7 @@ export function SuspectLeaderboard({scores,users,uid}){
       🏆 Leaderboard
     </div>
     {rows.length===0
-      ?<p style={{fontSize:12,color:T.hint,fontStyle:"italic",margin:0}}>No checks yet — be the first to crack the crew.</p>
+      ?<p style={{fontSize:12,color:T.hint,fontStyle:"italic",margin:0}}>{say("No checks yet — be the first to crack the crew.")}</p>
       :<div style={{display:"flex",flexDirection:"column",gap:6}}>
         {rows.map(r=>{
           const me=r.id===uid;
@@ -6392,7 +6471,7 @@ export function RoleGuessBoard({uid,users,allScores,onRecordCheck,tripId,story=S
   return <Card style={{marginTop:14,border:`1.5px solid ${T.border2}`}}>
     <div style={{display:"flex",alignItems:"baseline",justifyContent:"space-between",gap:8,flexWrap:"wrap",marginBottom:6}}>
       <div style={{fontSize:11,fontWeight:700,color:T.amber,textTransform:"uppercase",letterSpacing:".08em",fontFamily:"'Cinzel',serif"}}>
-        🗂️ Crew Suspect Board
+        {G.board} {say("Crew Suspect Board")}
       </div>
       <div style={{fontSize:11,color:T.hint}}>{marked} of {crew.length} marked</div>
     </div>
@@ -6400,7 +6479,7 @@ export function RoleGuessBoard({uid,users,allScores,onRecordCheck,tripId,story=S
       Your private guesses about who holds which role. Saved on this device only — nobody else can see them.
     </p>
     {crew.length===0
-      ?<p style={{fontSize:12,color:T.hint,fontStyle:"italic",margin:0}}>No other crew have joined yet.</p>
+      ?<p style={{fontSize:12,color:T.hint,fontStyle:"italic",margin:0}}>{say("No other crew have joined yet.")}</p>
       :<div style={{display:"flex",flexDirection:"column",gap:8}}>
         {crew.map(c=>{
           const g=guessFor(c.id);
@@ -6409,8 +6488,8 @@ export function RoleGuessBoard({uid,users,allScores,onRecordCheck,tripId,story=S
           return <div key={c.id} style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap",padding:"8px 10px",
             background:fac?fac.bg:T.bgMid,borderRadius:6,border:`1.5px solid ${fac?fac.border:T.border}`}}>
             <Avatar name={c.name} picture={c.picture} size={30}/>
-            <span style={{flex:1,minWidth:100,fontSize:13,fontWeight:500,color:T.text}}>{c.name||"Crew member"}</span>
-            <select aria-label={`Guess role for ${c.name||"crew member"}`} value={g}
+            <span style={{flex:1,minWidth:100,fontSize:13,fontWeight:500,color:T.text}}>{c.name||say("Crew member")}</span>
+            <select aria-label={`Guess role for ${c.name||say("crew member")}`} value={g}
               onChange={e=>setGuess(c.id,e.target.value)}
               style={{fontFamily:"inherit",fontSize:12,padding:"6px 10px",borderRadius:5,background:T.surface2,
                 color:fac?fac.color:T.text,border:`1.5px solid ${fac?fac.border:T.border2}`,cursor:"pointer",maxWidth:230}}>
@@ -6434,8 +6513,8 @@ export function RoleGuessBoard({uid,users,allScores,onRecordCheck,tripId,story=S
       </Btn>
       {!canCheck&&<div style={{fontSize:11,color:T.hint,marginTop:6,textAlign:"center"}}>
         {needMarked===crew.length
-          ?`Mark all ${crew.length} crew members to unlock the check — ${crew.length-marked} to go.`
-          :`Mark at least ${needMarked} of ${crew.length} crew members to unlock the check — ${needMarked-marked} to go. Anyone left unmarked counts as wrong.`}
+          ?say("Mark all {count} crew members to unlock the check — {left} to go.",{count:crew.length,left:crew.length-marked})
+          :say("Mark at least {needed} of {count} crew members to unlock the check — {left} to go. Anyone left unmarked counts as wrong.",{needed:needMarked,count:crew.length,left:needMarked-marked})}
       </div>}
       {last&&<div role="status" style={{marginTop:10,padding:"10px 14px",borderRadius:6,textAlign:"center",
         border:`1.5px solid ${perfect?"#166534":T.amber}`,background:perfect?"#162A1E":T.bgMid,
@@ -6523,7 +6602,7 @@ export function MissionCard({roleKey,uid,users,claims,scores,onSubmit,compress,f
     const met=boardMissionMet(roleKey,sc);
     body=<>
       <div style={{fontSize:12,color:T.muted,lineHeight:1.6}}>
-        Judged automatically from your Crew Suspect Board checks: get {win.required} or more correct in a single check.
+        {say("Judged automatically from your Crew Suspect Board checks: get {count} or more correct in a single check.",{count:win.required})}
         {sc&&sc.bestTotal>0?` Your best check so far is ${sc.bestCorrect} of ${sc.bestTotal}.`:" You haven't checked your guesses yet."}
       </div>
       {met&&banner("🎉 Mission accomplished!","#4ADE80","#162A1E","#166534")}
@@ -6559,8 +6638,8 @@ export function MissionCard({roleKey,uid,users,claims,scores,onSubmit,compress,f
                 <label style={{display:"block",fontSize:11,fontWeight:600,color:T.muted,textTransform:"uppercase",letterSpacing:".06em",marginBottom:4}}>{sl.label}</label>
                 <select aria-label={sl.label} value={picks[i]||""} onChange={e=>setPick(i,e.target.value)}
                   style={{width:"100%",fontFamily:"inherit",fontSize:13,padding:"8px 10px",borderRadius:5,background:T.surface2,color:T.text,border:`1.5px solid ${T.border2}`}}>
-                  <option value="">— Choose a crew member —</option>
-                  {crew.map(c=><option key={c.id} value={c.id} disabled={picks.includes(c.id)&&picks[i]!==c.id}>{c.name||"Crew member"}</option>)}
+                  <option value="">{say("— Choose a crew member —")}</option>
+                  {crew.map(c=><option key={c.id} value={c.id} disabled={picks.includes(c.id)&&picks[i]!==c.id}>{c.name||say("Crew member")}</option>)}
                 </select>
               </div>
             ))}
@@ -6572,7 +6651,7 @@ export function MissionCard({roleKey,uid,users,claims,scores,onSubmit,compress,f
             <ProofPhotoPicker photo={photo} onPhoto={setPhoto} compress={compress} hint={win.proofHint}/>
             <Btn onClick={send} disabled={!canSend} style={{width:"100%"}}>{busy?"Sending…":"📸 Send claim for review"}</Btn>
             {!canSend&&!busy&&<div style={{fontSize:11,color:T.hint,textAlign:"center"}}>
-              {!complete?"Choose a different crew member for each part.":"Add a proof photo to send your claim."}
+              {!complete?say("Choose a different crew member for each part."):"Add a proof photo to send your claim."}
             </div>}
           </div>
         </>}
@@ -6584,7 +6663,7 @@ export function MissionCard({roleKey,uid,users,claims,scores,onSubmit,compress,f
     <p style={{fontSize:14,color:T.text,lineHeight:1.6,margin:"0 0 12px",fontWeight:600}}>{win.text}</p>
     {body}
     <div style={{fontSize:11,color:T.hint,marginTop:12,textAlign:"center"}}>
-      {done===0?"No missions completed yet.":`🏁 ${done} mission${done===1?"":"s"} completed across the crew.`}
+      {done===0?"No missions completed yet.":`🏁 ${say(done===1?"{count} mission completed across the crew.":"{count} missions completed across the crew.",{count:done})}`}
     </div>
   </Card>;
 }
@@ -6609,7 +6688,7 @@ export function NarrativeDossier({ctx}){
         <div style={{fontSize:40,marginBottom:10}}>🔒</div>
         <h3 style={{fontFamily:"'Cinzel',serif",fontSize:16,color:T.amber,marginBottom:8}}>No Dossier Assigned</h3>
         <p style={{fontSize:13,color:T.muted,lineHeight:1.7,maxWidth:340,margin:"0 auto"}}>
-          Your mission briefing hasn't been issued yet. The Engine Room officer will assign your role before the operation begins. Check back soon.
+          {say("Your mission briefing hasn't been issued yet. The Engine Room officer will assign your role before the operation begins. Check back soon.")}
         </p>
       </Card>
     </div>;
@@ -6620,7 +6699,7 @@ export function NarrativeDossier({ctx}){
     {/* Sealed dossier — tap to reveal */}
     {!revealed
       ?<div onClick={()=>setRevealed(true)} style={{cursor:"pointer"}}><Card style={{textAlign:"center",padding:"32px 24px",border:`2px solid ${fac.border}`,background:fac.bg}}>
-        <div style={{fontSize:44,marginBottom:12}}>📁</div>
+        <div style={{fontSize:44,marginBottom:12}}>{G.dossier}</div>
         <div style={{fontFamily:"'Cinzel',serif",fontSize:13,fontWeight:700,color:fac.color,marginBottom:6,letterSpacing:".08em",textTransform:"uppercase"}}>
           {fac.icon} {fac.name} — Classified
         </div>
@@ -6722,7 +6801,7 @@ export function ItineraryEditor({ctx}){
   // Hooks first — React rules of hooks
   const [editingId,  setEditingId]  = useState(null);
   const [showAddDay, setShowAddDay] = useState(false);
-  const [form,       setForm]       = useState({date:"",short:"",label:"",icon:"⚓",notes:"",activities:""});
+  const [form,       setForm]       = useState({date:"",short:"",label:"",icon:G.anchor,notes:"",activities:""});
   const [editForm,   setEditForm]   = useState({});
   const days = tripDays(ctx.trip), activities = defaultActivities(days);
   const [meta,       setMeta]       = useState({
@@ -6730,7 +6809,7 @@ export function ItineraryEditor({ctx}){
     checkInDay: itinMeta.checkInDay || checkDayLabel(days[0]),
     checkOut:   itinMeta.checkOut   || "11 AM",
     checkOutDay:itinMeta.checkOutDay|| checkDayLabel(days[days.length-1]),
-    parkingNote:itinMeta.parkingNote|| "Parking available on site for all crew vehicles",
+    parkingNote:say(itinMeta.parkingNote||"Parking available on site for all crew vehicles"),
     address:    itinMeta.address    || DEFAULT_COTTAGE_ADDRESS,
   });
   const [metaDirty, setMetaDirty]   = useState(false);
@@ -6755,10 +6834,10 @@ export function ItineraryEditor({ctx}){
     .filter(d => !isBaseDayDoc(d, days))
     .sort((a,b) => (a.date||"").localeCompare(b.date||""));
   const allDays = [...baseDays, ...extraDays];
-  const ICONS=["⚓","⚙️","🎲","🚀","🏠","🍺","🌅","🌙","🎉","🗺"];
+  const ICONS=[G.anchor,G.spark,"🎲",G.launch,"🏠","🍺","🌅","🌙","🎉","🗺"];
   const openEdit=day=>{setEditingId(day.id||day.short.replace(" ","_"));setEditForm({date:day.date,short:day.short,label:day.label,icon:day.icon||"⚓",notes:day.notes||"",activities:(day.activities||[]).join("\n")});};
   const saveDay=async day=>{const shortVal=(editForm.short.trim()||day.short);const id=day.id||shortVal.replace(/\s+/g,'_');await doSaveItinDay({id,date:(editForm.date.trim()||day.date),short:shortVal,label:(editForm.label.trim()||day.label),icon:(editForm.icon||day.icon),notes:editForm.notes.trim(),activities:editForm.activities.split('\n').map(a=>a.trim()).filter(Boolean)});showToast('Day updated! 🗓');setEditingId(null);};
-  const addDay=async()=>{if(!form.date.trim()||!form.short.trim())return;const id=form.short.replace(/\s+/g,"_")+"_"+Date.now();await doSaveItinDay({id,date:form.date.trim(),short:form.short.trim(),label:form.label.trim()||"Day",icon:form.icon||"⚓",notes:form.notes.trim(),activities:form.activities.split("\n").map(a=>a.trim()).filter(Boolean)});showToast("Day added!");setShowAddDay(false);setForm({date:"",short:"",label:"",icon:"⚓",notes:"",activities:""});};
+  const addDay=async()=>{if(!form.date.trim()||!form.short.trim())return;const id=form.short.replace(/\s+/g,"_")+"_"+Date.now();await doSaveItinDay({id,date:form.date.trim(),short:form.short.trim(),label:form.label.trim()||"Day",icon:form.icon||G.anchor,notes:form.notes.trim(),activities:form.activities.split("\n").map(a=>a.trim()).filter(Boolean)});showToast("Day added!");setShowAddDay(false);setForm({date:"",short:"",label:"",icon:"⚓",notes:"",activities:""});};
   return(<div>
     {/* Check-in / Check-out meta */}
     <Card style={{background:T.surface,border:`2px solid ${T.amber}44`,marginBottom:18}}>
@@ -6801,7 +6880,7 @@ export function ItineraryEditor({ctx}){
             placeholder={DEFAULT_COTTAGE_ADDRESS}
             style={{width:"100%",fontFamily:"inherit",fontSize:13,padding:"8px 10px",borderRadius:6,
               border:`2px solid ${T.border2}`,background:T.surface2,color:T.text,outline:"none",boxSizing:"border-box"}}/>
-          <span style={{fontSize:11,color:T.hint,display:"block",marginTop:4}}>Sets the address and map on the Itinerary, and is what the crew assistant tells people.</span>
+          <span style={{fontSize:11,color:T.hint,display:"block",marginTop:4}}>{say("Sets the address and map on the Itinerary, and is what the crew assistant tells people.")}</span>
         </div>
         <div style={{gridColumn:"1/-1"}}>
           <span style={{fontSize:11,fontWeight:600,color:T.muted,textTransform:"uppercase",letterSpacing:".06em",display:"block",marginBottom:5}}>Parking note</span>
@@ -6890,7 +6969,7 @@ function SlotRow({slot, editId, editTask, editType, setEditId, setEditTask, setE
               borderRadius:5,border:`2px solid ${T.border2}`,background:T.surface2,color:T.text,outline:"none"}}
           />
           <div style={{display:"flex",gap:5}}>
-            {[["prep","⚙️ Prep"],["cleanup","🧹 Cleanup"]].map(([v,l])=>(
+            {[["prep",`${G.spark} Prep`],["cleanup","🧹 Cleanup"]].map(([v,l])=>(
               <button key={v} onClick={()=>setEditType(v)}
                 style={{fontFamily:"'Cinzel',serif",fontSize:10,padding:"3px 8px",borderRadius:3,
                   border:`1.5px solid ${editType===v?T.amber:T.border}`,
@@ -6913,11 +6992,11 @@ function SlotRow({slot, editId, editTask, editType, setEditId, setEditTask, setE
         </div>
       ) : (
         <>
-          <span style={{fontSize:14,flexShrink:0}}>{slot.type==="prep"?"⚙️":"🧹"}</span>
+          <span style={{fontSize:14,flexShrink:0}}>{slot.type==="prep"?G.spark:"🧹"}</span>
           <div style={{flex:1,minWidth:0}}>
             <span style={{fontSize:13,color:T.text,fontWeight:500}}>{slot.task}</span>
             {claimed&&<div style={{fontSize:11,color:T.hint,marginTop:2}}>
-              Assigned: <span style={{color:slot.type==="prep"?T.steam:T.copper,fontWeight:600}}>{slot.claimedByName||"crew"}</span>
+              Assigned: <span style={{color:slot.type==="prep"?T.steam:T.copper,fontWeight:600}}>{slot.claimedByName||say("crew")}</span>
             </div>}
           </div>
           <div style={{display:"flex",gap:5,flexShrink:0}}>
@@ -6958,21 +7037,21 @@ function DeckSlotEditor({ctx}){
   // SlotRow is defined outside this component to prevent focus loss on re-render
   return<div>
     <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:14,flexWrap:"wrap",gap:8}}>
-      <h3 style={{fontFamily:"'Cinzel',serif",fontSize:13,color:T.amber}}>⚙️ Deck Hand Slots</h3>
+      <h3 style={{fontFamily:"'Cinzel',serif",fontSize:13,color:T.amber}}>{G.spark} {say("Deck Hand Slots")}</h3>
       <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
         <Btn variant="ghost" size="sm" onClick={async()=>{await doInitDeckHands();showToast("Default slots restored!");}}><i className="ti ti-refresh"/> Restore Defaults</Btn>
         <Btn size="sm" onClick={()=>setShowAdd(!showAdd)}><i className="ti ti-plus"/> Add Slot</Btn>
       </div>
     </div>
     {showAdd&&<Card style={{background:T.surface,border:`2px solid ${T.amber}55`,marginBottom:18}}>
-      <h4 style={{fontFamily:"'Cinzel',serif",fontSize:12,color:T.amber,marginBottom:12}}>New Duty Slot</h4>
+      <h4 style={{fontFamily:"'Cinzel',serif",fontSize:12,color:T.amber,marginBottom:12}}>{say("New Duty Slot")}</h4>
       <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10,marginBottom:12}}>
         <div><span style={{fontSize:11,fontWeight:600,color:T.muted,textTransform:"uppercase",letterSpacing:".06em",display:"block",marginBottom:6}}>Day</span>
           <select value={activeDay} onChange={e=>setActiveDay(e.target.value)} style={{width:"100%",fontFamily:"inherit",fontSize:13,padding:"8px 10px",borderRadius:5,border:`2px solid ${T.border2}`,background:T.surface2,color:T.text,outline:"none"}}>
             {displayDays.map(d=><option key={d}>{d}</option>)}</select>
         </div>
         <div><span style={{fontSize:11,fontWeight:600,color:T.muted,textTransform:"uppercase",letterSpacing:".06em",display:"block",marginBottom:6}}>Type</span>
-          <div style={{display:"flex",gap:6}}>{[["prep","⚙️ Prep"],["cleanup","🧹 Cleanup"]].map(([v,l])=><button key={v} onClick={()=>setAddType(v)} style={{flex:1,fontFamily:"'Cinzel',serif",fontSize:11,padding:"7px 0",borderRadius:5,border:`2px solid ${addType===v?T.amber:T.border}`,background:addType===v?T.amberSoft:"transparent",color:addType===v?T.amber:T.muted,cursor:"pointer",fontWeight:700}}>{l}</button>)}</div>
+          <div style={{display:"flex",gap:6}}>{[["prep",`${G.spark} Prep`],["cleanup","🧹 Cleanup"]].map(([v,l])=><button key={v} onClick={()=>setAddType(v)} style={{flex:1,fontFamily:"'Cinzel',serif",fontSize:11,padding:"7px 0",borderRadius:5,border:`2px solid ${addType===v?T.amber:T.border}`,background:addType===v?T.amberSoft:"transparent",color:addType===v?T.amber:T.muted,cursor:"pointer",fontWeight:700}}>{l}</button>)}</div>
         </div>
         <Inp label="Task description *" placeholder={addType==="prep"?"e.g. Grocery run":"e.g. Dishes & kitchen"} value={addTask} onChange={e=>setAddTask(e.target.value)} containerStyle={{gridColumn:"1/-1"}}/>
       </div>
@@ -6987,7 +7066,7 @@ function DeckSlotEditor({ctx}){
         <span style={{fontSize:12,color:claimed===total&&total>0?T.steam:T.copper,background:T.surface2,border:`1px solid ${T.border}`,borderRadius:4,padding:"4px 10px",fontFamily:"'Cinzel',serif"}}>{claimed}/{total} assigned</span>
       </div>;})()}
     <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(280px,1fr))",gap:16}}>
-      <div><div style={{display:"flex",alignItems:"center",gap:6,marginBottom:10}}><span style={{fontSize:14}}>⚙️</span><span style={{fontFamily:"'Cinzel',serif",fontSize:12,color:T.steam,fontWeight:700}}>Preparation</span><span style={{fontSize:11,color:T.hint}}>({slotsForDay(activeDay,"prep").length})</span></div>
+      <div><div style={{display:"flex",alignItems:"center",gap:6,marginBottom:10}}><span style={{fontSize:14}}>{G.spark}</span><span style={{fontFamily:"'Cinzel',serif",fontSize:12,color:T.steam,fontWeight:700}}>Preparation</span><span style={{fontSize:11,color:T.hint}}>({slotsForDay(activeDay,"prep").length})</span></div>
         {slotsForDay(activeDay,"prep").length===0?<div style={{fontSize:12,color:T.hint,fontStyle:"italic",padding:"10px 0"}}>No prep slots for this day.</div>:slotsForDay(activeDay,"prep").map(s=><SlotRow key={s.id} slot={s} editId={editId} editTask={editTask} editType={editType} setEditId={setEditId} setEditTask={setEditTask} setEditType={setEditType} saveEdit={saveEdit} clearClaim={clearClaim} doDelDeckSlot={doDelDeckSlot} showToast={showToast}/>)}
       </div>
       <div><div style={{display:"flex",alignItems:"center",gap:6,marginBottom:10}}><span style={{fontSize:14}}>🧹</span><span style={{fontFamily:"'Cinzel',serif",fontSize:12,color:T.copper,fontWeight:700}}>Cleanup</span><span style={{fontSize:11,color:T.hint}}>({slotsForDay(activeDay,"cleanup").length})</span></div>
@@ -7031,7 +7110,7 @@ function DepositManager({ctx}){
                 <div style={{display:"flex",alignItems:"center",gap:6,flexWrap:"wrap"}}>
                   <span style={{fontWeight:600,fontSize:13,color:T.text}}>{u.name}</span>
                   <span style={{fontSize:10,padding:"1px 6px",borderRadius:3,background:rank.bg,color:rank.text,border:`1px solid ${rank.border}`,fontFamily:"'Cinzel',serif",fontWeight:700}}>
-                    {rank.icon} {u.crewRank||"Enlisted"}
+                    {rank.icon} {say(u.crewRank||"Enlisted")}
                   </span>
                 </div>
                 <div style={{fontSize:11,color:hasPaid?T.amberGlow:T.hint,marginTop:2,fontFamily:"'Cinzel',serif",fontWeight:hasPaid?700:400}}>
@@ -7056,7 +7135,7 @@ function DepositManager({ctx}){
             </div>
           );
         })}
-        {uList.length===0&&<p style={{color:T.hint,fontSize:13,textAlign:"center",padding:"20px 0",fontStyle:"italic"}}>No crew registered yet.</p>}
+        {uList.length===0&&<p style={{color:T.hint,fontSize:13,textAlign:"center",padding:"20px 0",fontStyle:"italic"}}>{say("No crew registered yet.")}</p>}
       </div>
     </div>
   );
@@ -7086,12 +7165,12 @@ function CrewRankManager({ctx}){
   return (
     <div>
       <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:16,flexWrap:"wrap",gap:8}}>
-        <h3 style={{fontFamily:"'Cinzel',serif",fontSize:13,color:T.amber}}>⚓ Crew Rank Manager</h3>
+        <h3 style={{fontFamily:"'Cinzel',serif",fontSize:13,color:T.amber}}>{G.anchor} {say("Crew Rank Manager")}</h3>
         <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
           {Object.entries(CREW_RANKS).map(([r,rc])=>(
             <span key={r} style={{fontSize:11,padding:"3px 9px",borderRadius:4,fontFamily:"'Cinzel',serif",fontWeight:700,
               background:rc.bg,color:rc.text,border:`1px solid ${rc.border}`}}>
-              {rc.icon} {r}: {counts[r]||0}
+              {rc.icon} {say(r)}: {counts[r]||0}
             </span>
           ))}
         </div>
@@ -7099,8 +7178,8 @@ function CrewRankManager({ctx}){
 
       <p style={{fontSize:12,color:noAdminYet?T.amber:T.hint,margin:"0 0 14px",lineHeight:1.5}}>
         {noAdminYet
-          ?"No admin has been chosen yet, so everyone can see the Engine Room. Tick Admin next to your own name first; after that only admins can see it."
-          :"Admins are the only crew who can see the Engine Room. This is the only place the Admin setting appears."}
+          ?say("No admin has been chosen yet, so everyone can see the Engine Room. Tick Admin next to your own name first; after that only admins can see it.")
+          :say("Admins are the only crew who can see the Engine Room. This is the only place the Admin setting appears.")}
       </p>
 
       <div style={{display:"flex",flexDirection:"column",gap:8}}>
@@ -7118,7 +7197,7 @@ function CrewRankManager({ctx}){
               </div>
               {/* Admin access */}
               <label style={{display:"inline-flex",alignItems:"center",gap:6,fontSize:12,fontWeight:700,fontFamily:"'Cinzel',serif",color:u.isAdmin?T.amber:T.muted,cursor:"pointer"}}>
-                <input type="checkbox" checked={!!u.isAdmin} aria-label={`Admin: ${u.name||"crew member"}`}
+                <input type="checkbox" checked={!!u.isAdmin} aria-label={`Admin: ${u.name||say("crew member")}`}
                   disabled={noAdminYet&&u.id!==authUser?.uid}
                   onChange={e=>doSetAdmin(u.id,e.target.checked)}
                   style={{width:16,height:16,accentColor:T.amber,cursor:"inherit"}}/>
@@ -7139,24 +7218,24 @@ function CrewRankManager({ctx}){
                         display:"inline-flex",alignItems:"center",gap:4,
                         boxShadow:active?`0 0 8px ${rc2.glow}55`:undefined,
                         opacity:active?1:.7}}>
-                      <span style={{fontSize:14}}>{rc2.icon}</span>{r}
+                      <span style={{fontSize:14}}>{rc2.icon}</span>{say(r)}
                     </button>
                   );
                 })}
               </div>
               {/* Remove from the crew (admins only; never yourself) */}
               {isAdmin&&u.id!==authUser?.uid&&!removal&&(
-                <Btn size="sm" variant="danger" ariaLabel={`Remove ${u.name||"crew member"}`} onClick={()=>{ setRemoval({id:u.id, step:1}); setTyped(""); }}>
+                <Btn size="sm" variant="danger" ariaLabel={`Remove ${u.name||say("crew member")}`} onClick={()=>{ setRemoval({id:u.id, step:1}); setTyped(""); }}>
                   <i className="ti ti-user-minus"/> Remove
                 </Btn>
               )}
               {removal?.id===u.id&&(
-                <div role="alertdialog" aria-label={`Remove ${u.name||"crew member"}`}
+                <div role="alertdialog" aria-label={`Remove ${u.name||say("crew member")}`}
                   style={{flexBasis:"100%",border:`1.5px solid ${T.danger}55`,background:T.dangerBg,borderRadius:6,padding:"12px 14px"}}>
                   {removal.step===1?<>
                     <div style={{fontSize:12,color:T.text,marginBottom:10,lineHeight:1.5}}>
-                      Remove <strong>{u.name||"this crew member"}</strong> from the crew? They lose their rank, role and
-                      leaderboard score, and their duty sign-ups are freed. What they added (games, provisions, gear, receipts) stays.
+                      Remove <strong>{u.name||say("this crew member")}</strong>{" "}
+                      {say("from the crew? They lose their rank, role and leaderboard score, and their duty sign-ups are freed. What they added (games, provisions, gear, receipts) stays.")}
                     </div>
                     <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
                       <Btn size="sm" variant="danger" onClick={()=>setRemoval({id:u.id, step:2})}>Yes, continue</Btn>
@@ -7179,7 +7258,7 @@ function CrewRankManager({ctx}){
             </div>
           );
         })}
-        {uList.length===0&&<p style={{color:T.hint,fontSize:13,textAlign:"center",padding:"20px 0",fontStyle:"italic"}}>No crew registered yet.</p>}
+        {uList.length===0&&<p style={{color:T.hint,fontSize:13,textAlign:"center",padding:"20px 0",fontStyle:"italic"}}>{say("No crew registered yet.")}</p>}
       </div>
     </div>
   );
@@ -7260,7 +7339,7 @@ function NotifyPanel({ctx}){
       <Card style={{background:T.bgMid,marginBottom:14}}>
         <span style={{fontSize:11,fontWeight:600,color:T.muted,textTransform:"uppercase",letterSpacing:".06em",display:"block",marginBottom:10}}>Send to</span>
         <div style={{display:"flex",gap:8,marginBottom:12}}>
-          {[["all","📢 All crew"],["select","👤 Select crew"]].map(([v,l])=>(
+          {[["all",say("📢 All crew")],["select",say("👤 Select crew")]].map(([v,l])=>(
             <button key={v} onClick={()=>{ setTarget(v); setSelected([]); }}
               style={{fontFamily:"'Cinzel',serif",fontSize:12,fontWeight:700,padding:"7px 16px",borderRadius:5,
                 cursor:"pointer",border:`2px solid ${target===v?T.amber:T.border}`,
@@ -7315,10 +7394,10 @@ function NotifyPanel({ctx}){
 
       {/* Preview */}
       {title.trim()&&(
-        <Card style={{background:"#111827",border:`1.5px dashed ${T.border2}`,marginBottom:14}}>
+        <Card style={{background:T.panel,border:`1.5px dashed ${T.border2}`,marginBottom:14}}>
           <div style={{fontSize:10,color:T.hint,fontFamily:"'Cinzel',serif",letterSpacing:".06em",marginBottom:8,textTransform:"uppercase"}}>Preview</div>
           <div style={{display:"flex",gap:10,alignItems:"flex-start"}}>
-            <div style={{width:36,height:36,borderRadius:8,background:"#253044",border:`1px solid ${T.border2}`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:20,flexShrink:0}}>⚙️</div>
+            <div style={{width:36,height:36,borderRadius:8,background:T.panel2,border:`1px solid ${T.border2}`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:20,flexShrink:0}}>{G.spark}</div>
             <div>
               <div style={{fontSize:13,fontWeight:700,color:T.text,marginBottom:2}}>Cottage Con · {title}</div>
               {body&&<div style={{fontSize:12,color:T.muted,lineHeight:1.4}}>{body}</div>}
@@ -7335,7 +7414,7 @@ function NotifyPanel({ctx}){
         color:result.sent>0?"#4ADE80":T.danger,fontSize:13,fontFamily:"'Cinzel',serif"}}>
         {result.sent>0
           ? `✓ Queued for ${result.sent} device${result.sent!==1?"s":""}. Notification ID: ${result.notifId?.slice(0,8)}…`
-          : "⚠️ No registered devices — ask crew to enable notifications in their Personal Log."}
+          : say("⚠️ No registered devices — ask crew to enable notifications in their Personal Log.")}
       </div>}
 
       {/* Send button */}
@@ -7350,7 +7429,7 @@ function NotifyPanel({ctx}){
 
       {!canSend&&!title.trim()&&<p style={{fontSize:11,color:T.hint,textAlign:"center",marginTop:8}}>Enter a title to enable sending.</p>}
       {!canSend&&title.trim()&&target==="select"&&!selectedTokens.length&&(
-        <p style={{fontSize:11,color:T.hint,textAlign:"center",marginTop:8}}>Select at least one crew member with a registered device.</p>
+        <p style={{fontSize:11,color:T.hint,textAlign:"center",marginTop:8}}>{say("Select at least one crew member with a registered device.")}</p>
       )}
 
       {/* Cloud Function note */}
@@ -7393,7 +7472,7 @@ function GameRecommender({games, users, profile, food, trip}){
     return `We are at a board game cottage weekend (${tripRange(trip)}, ${tripPlace(trip)}). Here's our situation:
 
 - Players joining this session: ${playerCount}
-- Total crew registered: ${uList.length} people
+- ${named(storyOf(trip).key)("Total crew registered")}: ${uList.length} people
 - Dietary restrictions in the group: ${allDiets.length ? allDiets.join(", ") : "none"}
 - Mood / vibe we want: ${mood || "no preference"}
 - Time available: ${duration || "flexible"}
@@ -7407,7 +7486,7 @@ ONLY recommend games from the list above — never suggest games not in it. Reco
 
   const getRecommendation = async () => {
     if(!games.length){
-      setError("No games in the Cargo Hold yet! Add some games first.");
+      setError(say("No games in the Cargo Hold yet! Add some games first."));
       return;
     }
     setLoading(true); setResult(null); setError(null); setHistory([]);
@@ -7446,7 +7525,7 @@ ONLY recommend games from the list above — never suggest games not in it. Reco
 
   const MOODS    = ["🎉 Party vibes","🧠 Strategic","😂 Silly & fun","⚔️ Competitive","🤝 Cooperative","🎲 Quick & casual","🏆 Epic campaign"];
   const DURATIONS= ["⚡ Under 30 min","🕐 30–60 min","🕑 1–2 hours","🕒 2+ hours"];
-  const LEVELS   = ["👶 Complete beginners","🔰 Some experience","🎯 Regular gamers","⚓ Hardcore veterans","🌊 Total mix"];
+  const LEVELS   = ["👶 Complete beginners","🔰 Some experience","🎯 Regular gamers",`${G.anchor} Hardcore veterans`,"🌊 Total mix"];
 
   return (
     <Card style={{background:T.bgMid,border:`2.5px solid ${T.steam}66`,marginBottom:20,overflow:"hidden"}}>
@@ -7541,10 +7620,10 @@ ONLY recommend games from the list above — never suggest games not in it. Reco
           opacity:loading?.7:1}}>
         {loading
           ? <span style={{display:"flex",alignItems:"center",justifyContent:"center",gap:8}}>
-              <span style={{display:"inline-block",animation:"ccSpin 1s linear infinite",fontSize:16}}>⚙️</span>
+              <span style={{display:"inline-block",animation:"ccSpin 1s linear infinite",fontSize:16}}>{G.spark}</span>
               Consulting the Gemini oracle…
             </span>
-          : "⚙️ What Should We Play?"}
+          : `${G.spark} What Should We Play?`}
       </button>
 
       {/* Error */}
@@ -7560,7 +7639,7 @@ ONLY recommend games from the list above — never suggest games not in it. Reco
           fontSize:14,color:T.text,lineHeight:1.75,whiteSpace:"pre-wrap",wordBreak:"break-word"}}>
           <div style={{position:"absolute",top:-1,left:20,background:T.bgMid,padding:"0 8px",
             fontFamily:"'Cinzel',serif",fontSize:10,color:T.steam,fontWeight:700,letterSpacing:".06em"}}>
-            ⚙️ GEMINI RECOMMENDS
+            {G.spark} GEMINI RECOMMENDS
           </div>
           {result}
         </div>
@@ -7671,7 +7750,7 @@ export function markAssistantPopupDone(){
 export function CrewAssistant({ctx}){
   const {profile, authUser, users, games, food, supplies, voyageMenu, deckHands, receipts, itinerary, itinMeta} = ctx;
 
-  const firstName = profile?.name?.split(" ")[0] || "Crew";
+  const firstName = profile?.name?.split(" ")[0] || say("Crew");
   const myRoleKey = users?.[authUser?.uid]?.narrativeRole || profile?.narrativeRole;
   const story = storyOf(ctx.trip);
   // the greeting is worded when shown, not when stored: the trip (and so the voice) can arrive after this mounts
@@ -7686,7 +7765,8 @@ export function CrewAssistant({ctx}){
 
   // ── Per-user suggestions ────────────────────────────────────────────────────
   // Derive what the current user hasn't done yet
-  const userSuggestions = React.useMemo(()=>{
+  // worded for the current look, so worked out on every render rather than kept
+  const userSuggestions = (()=>{
     if(!authUser?.uid) return [];
     const uid = authUser.uid;
     const tips = [];
@@ -7694,8 +7774,8 @@ export function CrewAssistant({ctx}){
     // Check duties
     const hasDuty = Object.values(deckHands||{}).some(s=>s.claimedBy===uid);
     if(!hasDuty) tips.push({
-      text:"Sign me up for a duty 🧹",
-      label:"No duties signed up yet",
+      text:say("Sign me up for a duty 🧹"),
+      label:say("No duties signed up yet"),
     });
 
     // Check food / provisions
@@ -7703,18 +7783,18 @@ export function CrewAssistant({ctx}){
     const hasSupply = Object.values(supplies||{}).some(s=>s.ownerId===uid);
     if(!hasFood && !hasSupply) tips.push({
       text:"What food should I bring? 🍲",
-      label:"Nothing added to Galley yet",
+      label:say("Nothing added to Galley yet"),
     });
 
     // Check games
     const hasGame = Object.values(games||{}).some(g=>g.ownerId===uid && !g.isRequest);
     if(!hasGame) tips.push({
-      text:"How do I add a game to the Cargo Hold? 🎲",
+      text:say("How do I add a game to the Cargo Hold? 🎲"),
       label:"No games added yet",
     });
 
     return tips;
-  },[authUser?.uid, deckHands, food, supplies, games]);
+  })();
 
   // Auto-popup once per browser session (see assistantPopupDone): not if it already happened, and not if the user opened the
   // chat themselves before it was due
@@ -7749,16 +7829,17 @@ export function CrewAssistant({ctx}){
     const rcList = Object.values(receipts   ||{});
     const days   = Object.values(itinerary  ||{}).sort((a,b)=>(a.date||"").localeCompare(b.date||""));
     const sections = [];
+    const fixed = named(story.key);
 
-    sections.push("=== CREW ===");
+    sections.push(fixed("=== CREW ==="));
     if(uList.length) uList.forEach(u=>{
-      const p=[`${u.name} (${u.crewRank||"Enlisted"})`];
+      const p=[`${u.name} (${say(u.crewRank||"Enlisted")})`];
       if(u.dietary?.length) p.push(`dietary: ${u.dietary.join(", ")}`);
       if(u.deposit) p.push("deposit: paid");
       sections.push(p.join(" | "));
-    }); else sections.push("No crew yet.");
+    }); else sections.push(fixed("No crew yet."));
 
-    sections.push("=== GAMES IN CARGO HOLD (ONLY source for game questions — never invent games) ===");
+    sections.push(fixed("=== GAMES IN CARGO HOLD (ONLY source for game questions — never invent games) ==="));
     if(gList.length) gList.forEach(g=>{
       const p=[g.name];
       if(g.category)      p.push(g.category);
@@ -7768,44 +7849,44 @@ export function CrewAssistant({ctx}){
       if(bgg) p.push(`${bgg.year}`, `BGG rating ${bgg.rating}/10`, `BGG link: ${bggGameUrl(bgg.id)}`);
       p.push(`brought by ${users[g.ownerId]?.name||"crew"}`);
       sections.push(p.join(" | "));
-    }); else sections.push("Cargo Hold is empty — no games loaded.");
-    if(gReqs.length){ sections.push("Requested games (not physically here):"); gReqs.forEach(g=>sections.push(`  ${g.name}`)); }
+    }); else sections.push(fixed("Cargo Hold is empty — no games loaded."));
+    if(gReqs.length){ sections.push(fixed("Requested games (not physically here):")); gReqs.forEach(g=>sections.push(`  ${g.name}`)); }
 
-    sections.push("=== ITINERARY ===");
+    sections.push(fixed("=== ITINERARY ==="));
     if(days.length) days.forEach(d=>{
       const acts=d.activities?.length?` | ${d.activities.join(", ")}` :"";
       sections.push(`${d.date}: ${d.label||""}${acts}${d.notes?" | Note: "+d.notes:""}`);
-    }); else sections.push("No itinerary set.");
+    }); else sections.push(fixed("No itinerary set."));
 
     const cottageAddr = cottageAddress(itinMeta);
-    sections.push("=== TRIP ===");
+    sections.push(fixed("=== TRIP ==="));
     sections.push(`${normalizeTrip(ctx.trip).name} at ${normalizeTrip(ctx.trip).place}, ${tripRange(ctx.trip)} ${tripYear(ctx.trip)}. Departure ${departureLabel(ctx.trip)}.`);
-    sections.push("=== COTTAGE ADDRESS (ONLY source for where the cottage is, its address and directions) ===");
+    sections.push(fixed("=== COTTAGE ADDRESS (ONLY source for where the cottage is, its address and directions) ==="));
     sections.push(`${tripPlace(ctx.trip)}: ${cottageAddr}`);
     sections.push(`Google Maps: ${mapsSearchUrl(cottageAddr)}`);
 
-    sections.push("=== GALLEY — FOOD BEING BROUGHT (Provisions) ===");
+    sections.push(fixed("=== GALLEY — FOOD BEING BROUGHT (Provisions) ==="));
     if(fList.length) fList.forEach(f=>{
       sections.push(`${f.name}${f.category?" ("+f.category+")":""}${f.serves?" serves "+f.serves:""} — ${users[f.ownerId]?.name||"crew"}`);
-    }); else sections.push("No food logged yet.");
+    }); else sections.push(fixed("No food logged yet."));
 
-    sections.push("=== GALLEY — GEAR & SUPPLIES ===");
+    sections.push(fixed("=== GALLEY — GEAR & SUPPLIES ==="));
     if(sList.length) sList.forEach(s=>{
       sections.push(`${s.name}${s.category?" ("+s.category+")":""} — ${users[s.ownerId]?.name||"crew"}`);
-    }); else sections.push("No gear logged yet.");
+    }); else sections.push(fixed("No gear logged yet."));
 
     if(vmList.length){
-      sections.push("=== MEAL PLAN ===");
+      sections.push(fixed("=== MEAL PLAN ==="));
       vmList.forEach(m=>sections.push(`${m.day} ${m.meal}: ${m.dish||"TBD"}${m.notes?" ("+m.notes+")":""}`));
     }
 
-    sections.push("=== DUTY ASSIGNMENTS ===");
+    sections.push(fixed("=== DUTY ASSIGNMENTS ==="));
     const claimed=dhList.filter(s=>s.claimedBy);
     if(claimed.length) claimed.forEach(s=>{
       sections.push(`${s.day} | ${s.type==="prep"?"Prep":"Cleanup"}: ${s.task} — ${users[s.claimedBy]?.name||"crew"}`);
-    }); else sections.push("No duties claimed yet.");
+    }); else sections.push(fixed("No duties claimed yet."));
     const open=dhList.filter(s=>!s.claimedBy);
-    if(open.length){ sections.push("Open slots:"); open.forEach(s=>sections.push(`  ${s.day} | ${s.type==="prep"?"Prep":"Cleanup"}: ${s.task}`)); }
+    if(open.length){ sections.push(fixed("Open slots:")); open.forEach(s=>sections.push(`  ${s.day} | ${s.type==="prep"?"Prep":"Cleanup"}: ${s.task}`)); }
 
     if(rcList.length){
       const total=sumAmount(rcList);
@@ -7813,34 +7894,34 @@ export function CrewAssistant({ctx}){
       rcList.forEach(r=>sections.push(`$${r.amount} — ${r.description||"expense"} (${users[r.ownerId]?.name||"crew"})`));
     }
 
-    sections.push(`=== CURRENT USER: ${profile?.name||"Crew"} (${profile?.crewRank||"Enlisted"}) ===`);
+    sections.push(`=== CURRENT USER: ${profile?.name||say("Crew")} (${say(profile?.crewRank||"Enlisted")}) ===`);
 
     const crewNames = Object.entries(users||{}).filter(([id])=>id!==authUser?.uid).map(([,u])=>u?.name);
     sections.push(...buildLoreContext(myRoleKey, Math.random, crewNames, story));
 
-    sections.push("=== CLOSING TIP (end any game-related answer with exactly this line) ===");
+    sections.push(fixed("=== CLOSING TIP (end any game-related answer with exactly this line) ==="));
     sections.push(closingTip || `Tip: ${HUSS_TIP}`);
 
     // App how-to instructions — guides users on how to use each section
-    sections.push("=== APP INSTRUCTIONS (answer how-to questions from this section only) ===");
-    sections.push("ADD A GAME: Cargo Hold tab -> tap Load Cargo -> fill in name, category, player count -> Save. BGG URL auto-fills.");
-    sections.push("REQUEST A GAME: Cargo Hold -> tap Request Game -> enter game name and note -> Save. Appears as a request until someone brings it.");
-    sections.push("VOTE FOR A GAME: Cargo Hold -> tap the heart icon on any game card. Cannot vote for your own games.");
-    sections.push("EDIT / DELETE A GAME: Cargo Hold -> tap the pencil (edit) or trash (delete) icon on your own game cards (admins can edit or remove anyone's).");
-    sections.push("ADD FOOD: Galley tab -> Food sub-tab -> tap Add Item -> enter name, category, how many it serves -> Save.");
-    sections.push("ADD GEAR / SUPPLIES: Galley tab -> Gear sub-tab -> tap Add Item -> enter name and category -> Save.");
-    sections.push("PLAN A MEAL: Galley tab -> Voyage Menu sub-tab -> pick a day and meal slot -> tap Add -> enter dish name -> Save.");
-    sections.push("SIGN UP FOR DUTIES: Deck Hands tab -> select a day at the top -> tap an open Prep or Cleanup slot to claim it. Tap again to unclaim.");
-    sections.push("UPDATE YOUR PROFILE: Personal Log tab (avatar in top-right) -> edit name, photo, rank, dietary restrictions -> tap Update Ship's Log.");
-    sections.push("LOG A RECEIPT: Manifest tab -> optionally fill description and amount -> tap Choose Image -> AI scans the receipt and fills the amount automatically.");
-    sections.push("ENABLE NOTIFICATIONS: Personal Log tab -> tap Enable on the notification banner -> allow when the browser asks.");
-    sections.push("VIEW SCHEDULE / MAP: Itinerary tab shows the full weekend plan, Google Maps, and activities for each day.");
-    sections.push("SET THE COTTAGE ADDRESS (admin only): Engine Room -> Itinerary Days -> Check-in / Check-out section -> Cottage address -> Save. It sets the address and map on the Itinerary tab.");
-    sections.push("ENGINE ROOM (admins only; it only appears in the menu for crew an admin has approved). Has: Itinerary editor, Deck Hand slot editor, Deposit tracker, Crew Rank manager, and Notify panel for push notifications, and Trips (archive the current trip, start a new one, look back at past trips).");
-    sections.push("INSTALL APP on iPhone: Open in Safari -> tap Share button -> Add to Home Screen.");
-    sections.push("INSTALL APP on Android: Tap three-dot menu in Chrome -> Install App or Add to Home Screen.");
-    sections.push("AI GAME RECOMMENDER: Cargo Hold tab -> tap Recommend button -> set player count, mood, duration -> tap What Should We Play.");
-    sections.push(`THIS CHAT ASSISTANT: Tap the ${story.assistant.button} in the bottom-right corner of any page. Ask anything about games, food, schedule, duties, or how to use the app.`);
+    sections.push(fixed("=== APP INSTRUCTIONS (answer how-to questions from this section only) ==="));
+    sections.push(fixed("ADD A GAME: Cargo Hold tab -> tap Load Cargo -> fill in name, category, player count -> Save. BGG URL auto-fills."));
+    sections.push(fixed("REQUEST A GAME: Cargo Hold -> tap Request Game -> enter game name and note -> Save. Appears as a request until someone brings it."));
+    sections.push(fixed("VOTE FOR A GAME: Cargo Hold -> tap the heart icon on any game card. Cannot vote for your own games."));
+    sections.push(fixed("EDIT / DELETE A GAME: Cargo Hold -> tap the pencil (edit) or trash (delete) icon on your own game cards (admins can edit or remove anyone's)."));
+    sections.push(fixed("ADD FOOD: Galley tab -> Food sub-tab -> tap Add Item -> enter name, category, how many it serves -> Save."));
+    sections.push(fixed("ADD GEAR / SUPPLIES: Galley tab -> Gear sub-tab -> tap Add Item -> enter name and category -> Save."));
+    sections.push(fixed("PLAN A MEAL: Galley tab -> Voyage Menu sub-tab -> pick a day and meal slot -> tap Add -> enter dish name -> Save."));
+    sections.push(fixed("SIGN UP FOR DUTIES: Deck Hands tab -> select a day at the top -> tap an open Prep or Cleanup slot to claim it. Tap again to unclaim."));
+    sections.push(fixed("UPDATE YOUR PROFILE: Personal Log tab (avatar in top-right) -> edit name, photo, rank, dietary restrictions -> tap Update Ship's Log."));
+    sections.push(fixed("LOG A RECEIPT: Manifest tab -> optionally fill description and amount -> tap Choose Image -> AI scans the receipt and fills the amount automatically."));
+    sections.push(fixed("ENABLE NOTIFICATIONS: Personal Log tab -> tap Enable on the notification banner -> allow when the browser asks."));
+    sections.push(fixed("VIEW SCHEDULE / MAP: Itinerary tab shows the full weekend plan, Google Maps, and activities for each day."));
+    sections.push(fixed("SET THE COTTAGE ADDRESS (admin only): Engine Room -> Itinerary Days -> Check-in / Check-out section -> Cottage address -> Save. It sets the address and map on the Itinerary tab."));
+    sections.push(fixed("ENGINE ROOM (admins only; it only appears in the menu for crew an admin has approved). Has: Itinerary editor, Deck Hand slot editor, Deposit tracker, Crew Rank manager, and Notify panel for push notifications, and Trips (archive the current trip, start a new one, look back at past trips)."));
+    sections.push(fixed("INSTALL APP on iPhone: Open in Safari -> tap Share button -> Add to Home Screen."));
+    sections.push(fixed("INSTALL APP on Android: Tap three-dot menu in Chrome -> Install App or Add to Home Screen."));
+    sections.push(fixed("AI GAME RECOMMENDER: Cargo Hold tab -> tap Recommend button -> set player count, mood, duration -> tap What Should We Play."));
+    sections.push(fixed(`THIS CHAT ASSISTANT: Tap the ${story.assistant.button} in the bottom-right corner of any page. Ask anything about games, food, schedule, duties, or how to use the app.`));
 
     return sections.join("\n");
   };
@@ -7941,7 +8022,7 @@ export function CrewAssistant({ctx}){
       {/* Floating button */}
       <button
         onClick={()=>setOpen(o=>!o)}
-        aria-label="Open crew assistant"
+        aria-label={say("Open crew assistant")}
         style={{
           position:"fixed",
           bottom:`max(24px, calc(env(safe-area-inset-bottom) + 16px))`,
@@ -7983,7 +8064,7 @@ export function CrewAssistant({ctx}){
         }}>
           <span style={{fontSize:22}}>{story.assistant.icon}</span>
           <div style={{flex:1}}>
-            <div style={{fontFamily:"'Cinzel',serif",fontSize:13,fontWeight:700,color:T.amber,letterSpacing:".04em"}}>Crew Assistant</div>
+            <div style={{fontFamily:"'Cinzel',serif",fontSize:13,fontWeight:700,color:T.amber,letterSpacing:".04em"}}>{say("Crew Assistant")}</div>
             <div style={{fontSize:10,color:T.hint}}>Powered by Gemini · Cottage Con {tripYear(ctx.trip)}</div>
           </div>
           <button onClick={clear} title="Clear chat"
@@ -8317,7 +8398,7 @@ function CostCalculator({ctx}){
         <h3 style={{fontFamily:"'Cinzel',serif",fontSize:13,color:T.amber}}>🧮 Cost Calculator</h3>
         <div style={{display:"flex",gap:8,alignItems:"center"}}>
           <span style={{fontSize:11,color:T.hint,fontFamily:"'Cinzel',serif"}}>
-            {uList.length} crew · {paidCount} deposits · {totalHeads} total heads
+            {say("{count} crew · {paid} deposits · {heads} total heads",{count:uList.length,paid:paidCount,heads:totalHeads})}
           </span>
           {dirty&&<Btn size="sm" onClick={save} disabled={saving}>
             {saving?"Saving…":"💾 Save"}
@@ -8328,7 +8409,7 @@ function CostCalculator({ctx}){
       {/* ── Cost Inputs ── */}
       <Card style={{background:T.bgMid,marginBottom:16}}>
         <h4 style={{fontFamily:"'Cinzel',serif",fontSize:12,color:T.amber,marginBottom:14,letterSpacing:".04em"}}>
-          ⚙️ Cost Inputs
+          {G.spark} Cost Inputs
         </h4>
         {/* Fixed entries */}
         <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(170px,1fr))",gap:14,marginBottom:14}}>
@@ -8357,7 +8438,7 @@ function CostCalculator({ctx}){
         <div style={{padding:"10px 14px",borderRadius:7,background:T.surface,border:`1px solid ${T.border}`}}>
           <div style={{display:"flex",alignItems:"center",justifyContent:"space-between"}}>
             <div>
-              <span style={{fontSize:12,color:T.muted}}>Manifest receipts</span>
+              <span style={{fontSize:12,color:T.muted}}>{say("Manifest receipts")}</span>
               <span style={{fontSize:11,color:T.hint,display:"block",marginTop:2}}>Auto-pulled from Firestore · {receiptList.length} receipt{receiptList.length!==1?"s":""}</span>
             </div>
             <span style={{fontFamily:"'Cinzel',serif",fontSize:14,color:T.amber,fontWeight:700}}>${manifestTotal.toFixed(2)}</span>
@@ -8376,7 +8457,7 @@ function CostCalculator({ctx}){
             {extraItems.filter(i=>parseFloat(i.amount)>0).map((item,i)=>(
               <CCLineItem key={i} label={item.label||"Other"} amount={parseFloat(item.amount)}/>
             ))}
-            {manifestTotal>0&& <CCLineItem label="Manifest Receipts" amount={manifestTotal} sub={`${receiptList.length} receipt${receiptList.length!==1?"s":""}`}/>}
+            {manifestTotal>0&& <CCLineItem label={say("Manifest Receipts")} amount={manifestTotal} sub={`${receiptList.length} receipt${receiptList.length!==1?"s":""}`}/>}
             <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"10px 0",borderBottom:`1px solid ${T.border}`}}>
               <div style={{fontSize:13,color:T.text}}>Gross Total</div>
               <div style={{fontFamily:"'Cinzel',serif",fontSize:14,color:T.text}}>${grossTotal.toFixed(2)}</div>
@@ -8390,7 +8471,7 @@ function CostCalculator({ctx}){
             </div>}
             {totalCrewPayments>0 && <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"10px 0",borderBottom:`1px solid ${T.border}`}}>
               <div>
-                <div style={{fontSize:13,color:"#60A5FA"}}>💳 Crew payments recorded</div>
+                <div style={{fontSize:13,color:"#60A5FA"}}>{say("💳 Crew payments recorded")}</div>
                 <div style={{fontSize:11,color:T.hint,marginTop:2}}>Applied to individual balances below</div>
               </div>
               <div style={{fontFamily:"'Cinzel',serif",fontSize:14,color:"#60A5FA"}}>${totalCrewPayments.toFixed(2)}</div>
@@ -8404,8 +8485,8 @@ function CostCalculator({ctx}){
 
       {/* ── Guest multipliers ── */}
       <Card style={{background:T.bgMid,marginBottom:16}}>
-        <h4 style={{fontFamily:"'Cinzel',serif",fontSize:12,color:T.amber,marginBottom:4,letterSpacing:".04em"}}>👥 Extra Guests per Crew</h4>
-        <p style={{fontSize:12,color:T.hint,marginBottom:14}}>If crew are bringing people who haven't registered, add their count here. They'll be included in the per-person split.</p>
+        <h4 style={{fontFamily:"'Cinzel',serif",fontSize:12,color:T.amber,marginBottom:4,letterSpacing:".04em"}}>{say("👥 Extra Guests per Crew")}</h4>
+        <p style={{fontSize:12,color:T.hint,marginBottom:14}}>{say("If crew are bringing people who haven't registered, add their count here. They'll be included in the per-person split.")}</p>
         <div style={{display:"flex",flexDirection:"column",gap:8}}>
           {uList.map(u=>{
             const rank=CREW_RANKS[u.crewRank||"Enlisted"]||CREW_RANKS["Enlisted"];
@@ -8443,13 +8524,13 @@ function CostCalculator({ctx}){
       {/* ── Crew Payments ── */}
       <Card style={{background:T.bgMid,marginBottom:16}}>
         <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:4}}>
-          <h4 style={{fontFamily:"'Cinzel',serif",fontSize:12,color:T.amber,letterSpacing:".04em"}}>💳 Crew Payments</h4>
+          <h4 style={{fontFamily:"'Cinzel',serif",fontSize:12,color:T.amber,letterSpacing:".04em"}}>{say("💳 Crew Payments")}</h4>
           {totalCrewPayments>0&&<span style={{fontFamily:"'Cinzel',serif",fontSize:12,color:"#4ADE80",fontWeight:700}}>
             −${totalCrewPayments.toFixed(2)} credited
           </span>}
         </div>
         <p style={{fontSize:12,color:T.hint,marginBottom:14}}>
-          Manifest receipts are automatically credited to each crew member. Add manual payments for large up-front costs (e.g. Den paid $1,200 for the cottage deposit).
+          {say("Manifest receipts are automatically credited to each crew member. Add manual payments for large up-front costs (e.g. Den paid $1,200 for the cottage deposit).")}
         </p>
         <div style={{display:"flex",flexDirection:"column",gap:12}}>
           {uList.map(u=>{
@@ -8487,7 +8568,7 @@ function CostCalculator({ctx}){
                 {uReceipts.length>0&&(
                   <div style={{marginBottom:payments.length?8:0}}>
                     <div style={{fontSize:10,color:T.hint,fontFamily:"'Cinzel',serif",letterSpacing:".05em",
-                      textTransform:"uppercase",marginBottom:5}}>🧾 Manifest Receipts</div>
+                      textTransform:"uppercase",marginBottom:5}}>{say("🧾 Manifest Receipts")}</div>
                     {uReceipts.map(r=>(
                       <div key={r.id} style={{display:"flex",alignItems:"center",gap:8,padding:"5px 8px",
                         borderRadius:5,background:T.bgMid,border:`1px solid ${T.border}`,marginBottom:4}}>
@@ -8526,7 +8607,7 @@ function CostCalculator({ctx}){
       {netTotal>0&&<Card style={{background:T.bgMid}}>
         <h4 style={{fontFamily:"'Cinzel',serif",fontSize:12,color:T.amber,marginBottom:14,letterSpacing:".04em"}}>💸 Split Calculator</h4>
         <div style={{display:"flex",gap:8,flexWrap:"wrap",marginBottom:14}}>
-          {[["all",`All (${totalHeads} heads)`],["adults",`Officers only`],["custom","Custom"]].map(([v,l])=>(
+          {[["all",`All (${totalHeads} heads)`],["adults",say("Officers only")],["custom","Custom"]].map(([v,l])=>(
             <button key={v} onClick={()=>{setSplitMode(v);setDirty(true);}}
               style={{fontFamily:"'Cinzel',serif",fontSize:12,fontWeight:700,padding:"7px 14px",
                 borderRadius:5,cursor:"pointer",transition:"all .15s",
@@ -8713,9 +8794,9 @@ function GamesPlayedLogger({authUser, profile, games, doLogGamePlayed, doRemoveG
           </div>
         )}
       </div>
-      {adding&&<div style={{fontSize:11,color:T.steam,marginTop:6}}>⚙️ Logging…</div>}
+      {adding&&<div style={{fontSize:11,color:T.steam,marginTop:6}}>{G.spark} Logging…</div>}
       <p style={{fontSize:11,color:T.hint,marginTop:8}}>
-        Games in the Cargo Hold appear as suggestions. You can also type any game name.
+        {say("Games in the Cargo Hold appear as suggestions. You can also type any game name.")}
       </p>
     </div>
   );

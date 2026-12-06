@@ -1,5 +1,5 @@
 // Renders public/posters/*.svg to print-size PNGs in posters-print/ (git-ignored) (1800 x 2700) with a headless Chrome or Edge.
-// Run: node scripts/posters/render-png.cjs [file.svg ...]   (no arguments: the three faction posters; set CHROME=/path/to/chrome if it isn't found)
+// Run: node scripts/posters/render-png.cjs [file.svg ...]   (no arguments: all the faction posters; set CHROME=/path/to/chrome if it isn't found)
 // Regenerate the SVGs first (node scripts/posters/build.cjs) if you've changed a poster.
 const fs = require('fs');
 const os = require('os');
@@ -29,7 +29,7 @@ const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'cc-poster-'));
 let failed = false;
 const jobs = process.argv.length > 2
   ? process.argv.slice(2).map((p) => ({ svg: path.resolve(p), png: path.join(out, path.basename(p).replace(/\.svg$/i, '') + '.png') }))
-  : ['admiralty', 'league', 'traders'].map((name) => ({ svg: path.join(dir, `${name}.svg`), png: path.join(out, `${name}.png`) }));
+  : ['admiralty', 'league', 'traders', 'crown', 'covenant', 'wayfarers'].map((name) => ({ svg: path.join(dir, `${name}.svg`), png: path.join(out, `${name}.png`) }));
 for (const { svg, png } of jobs) {
   const name = path.basename(svg);
   if (fs.existsSync(png)) fs.unlinkSync(png);

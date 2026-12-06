@@ -454,7 +454,7 @@ export const FANTASY_ROLES = {
       "Never reveal that you deal in secrets, or your price drops to nothing",
       "Be in good favour with the winning side before the end",
     ],
-    winText:"Reach {n} correct on the Crew Suspect Board.",
+    winText:"Reach {n} correct on the Suspect Board.",
     tips:[
       "Everyone talks if you let them. Ask questions and listen more than you speak.",
       "Never give a secret away free. It is only valuable while it is rare.",

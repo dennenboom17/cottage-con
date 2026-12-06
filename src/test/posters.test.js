@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
 import { describe, it, expect } from 'vitest'
-import { NARRATIVE_ROLES } from '../App.jsx'
+import { STORIES } from '../App.jsx'
 
 // Tests run from the project root (`npm test`); import.meta.url is not a file: URL under Vitest's jsdom environment
 const ROOT = `${process.cwd()}/`
@@ -11,7 +11,12 @@ const POSTERS = {
   admiralty: { faction: 'ADMIRALTY', slogan: ['A TIGHT SHIP', 'IS A SAFE SHIP'] },
   league: { faction: 'GEARWRIGHTS', slogan: ['HANDS THAT BUILD', 'THE WORLD'] },
   traders: { faction: 'FREE TRADERS', slogan: ['FREE TRADE FLIES', 'UNDER ANY FLAG'] },
+  // the fantasy theme's three
+  crown: { faction: 'GILDED CROWN', slogan: ['ONE CROWN', 'ONE PEACE'], fantasy: true },
+  covenant: { faction: 'THORNWOOD COVENANT', slogan: ['THE FOREST', 'REMEMBERS'], fantasy: true },
+  wayfarers: { faction: "WAYFARERS' GUILD", slogan: ['EVERY ROAD HAS A PRICE', 'WE WALK THEM ALL'], fantasy: true },
 }
+const STORY_SETS = { steampunk: ['admiralty', 'league', 'traders'], fantasy: ['crown', 'covenant', 'wayfarers'] }
 const read = (name) => fs.readFileSync(`${ROOT}public/posters/${name}.svg`, 'utf8')
 const parse = (name) => new DOMParser().parseFromString(read(name), 'image/svg+xml')
 const textOf = (doc) => [...doc.querySelectorAll('text, title, desc')].map((e) => e.textContent).join(' ')
@@ -59,7 +64,10 @@ describe.each(Object.keys(POSTERS))('the %s poster', (name) => {
 
   it('gives nothing away: no role is named on a public poster, and no old space-opera wording', () => {
     const text = textOf(parse(name)).toLowerCase()
-    for (const [key, role] of Object.entries(NARRATIVE_ROLES)) expect(text, `${key}: ${role.title}`).not.toContain(role.title.toLowerCase())
+    for (const story of Object.values(STORIES)) {
+      for (const [key, role] of Object.entries(story.roles)) expect(text, `${key}: ${role.title}`).not.toContain(role.title.toLowerCase())
+    }
+    if (POSTERS[name].fantasy) expect(text).not.toMatch(/steampunk|airship|admiralty|gearwright|brass/)
     expect(text).not.toMatch(/\b(empire|imperial|rebel|rebels|rebellion|emperor|galactic|space)\b/)
   })
 
@@ -69,18 +77,24 @@ describe.each(Object.keys(POSTERS))('the %s poster', (name) => {
   })
 })
 
-describe('the set', () => {
+describe.each(Object.entries(STORY_SETS))('the %s set', (theme, names) => {
   it('is one poster per faction', () => {
-    expect(Object.keys(POSTERS)).toHaveLength(3)
-    for (const name of Object.keys(POSTERS)) expect(fs.existsSync(`${ROOT}public/posters/${name}.svg`), name).toBe(true)
+    const factions = Object.values(STORIES[theme].factions)
+    expect(names).toHaveLength(factions.length)
+    for (const name of names) expect(fs.existsSync(`${ROOT}public/posters/${name}.svg`), name).toBe(true)
+    // each faction of the story is named by exactly one of its posters
+    for (const f of factions) {
+      const short = f.name.replace(/^The /, '').replace("Gearwrights' League", 'Gearwrights').toUpperCase()
+      expect(names.filter((n) => textOf(parse(n)).toUpperCase().includes(short)), f.name).toHaveLength(1)
+    }
   })
 
   it('looks different: each poster has its own palette', () => {
     const colours = (n) => new Set(read(n).match(/#[0-9a-fA-F]{6}\b/g).map((c) => c.toLowerCase()))
-    const [a, l, t] = ['admiralty', 'league', 'traders'].map(colours)
-    const shared = (x, y) => [...x].filter((c) => y.has(c)).length / Math.min(x.size, y.size)
-    expect(shared(a, l)).toBeLessThan(0.6)
-    expect(shared(a, t)).toBeLessThan(0.6)
-    expect(shared(l, t)).toBeLessThan(0.6)
+    const [a, b, c] = names.map(colours)
+    const shared = (x, y) => [...x].filter((col) => y.has(col)).length / Math.min(x.size, y.size)
+    expect(shared(a, b)).toBeLessThan(0.6)
+    expect(shared(a, c)).toBeLessThan(0.6)
+    expect(shared(b, c)).toBeLessThan(0.6)
   })
 })

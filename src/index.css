@@ -95,3 +95,11 @@ input, select, textarea, button {
   outline: 2px solid #D4A72C;
   outline-offset: 2px;
 }
+
+/* ── Fantasy look (set on <html> by dressPage; matches FANTASY_LOOK) ── */
+:root[data-look="fantasy"] body { background: #0E1712; color: #F3E9CF; }
+:root[data-look="fantasy"] { background: #0E1712; }
+:root[data-look="fantasy"] ::-webkit-scrollbar-track { background: #0E1712; }
+:root[data-look="fantasy"] ::-webkit-scrollbar-thumb { background: #344C38; }
+:root[data-look="fantasy"] ::-webkit-scrollbar-thumb:hover { background: #5C7350; }
+:root[data-look="fantasy"] :focus-visible { outline-color: #D9B45A; }

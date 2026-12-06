@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 900" width="600" height="900" role="img" aria-labelledby="t d">
+<title id="t">The Gilded Crown: One Crown, One Peace</title>
+<desc id="d">Fantasy propaganda poster for the Gilded Crown: a jewelled gold crown above a shield bearing a castle, between two crimson banners, on royal purple.</desc>
+<defs>
+  <radialGradient id="bg" cx="50%" cy="45%" r="75%"><stop offset="0" stop-color="#3d2a7a"/><stop offset="1" stop-color="#140b30"/></radialGradient>
+  <radialGradient id="vig" cx="50%" cy="50%" r="72%"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".5"/></radialGradient>
+  <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fbe08a"/><stop offset=".5" stop-color="#e8bd4a"/><stop offset="1" stop-color="#8a6417"/></linearGradient>
+  <filter id="grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="7" result="n"/><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncA type="table" tableValues="0 0.22"/></feComponentTransfer></filter></defs>
+
+  <rect width="600" height="900" fill="url(#bg)"/>
+  <g opacity=".16"><path d="M300,430 L1099.36,461.99 L1081.66,600.31 Z" fill="#fbe08a"/><path d="M300,430 L1040.21,733.46 L976.27,857.39 Z" fill="#fbe08a"/><path d="M300,430 L891.78,968.33 L789.31,1062.91 Z" fill="#fbe08a"/><path d="M300,430 L671.97,1138.26 L543.34,1192.09 Z" fill="#fbe08a"/><path d="M300,430 L407.3,1222.77 L268.01,1229.36 Z" fill="#fbe08a"/><path d="M300,430 L129.69,1211.66 L-3.46,1170.21 Z" fill="#fbe08a"/><path d="M300,430 L-127.39,1106.27 L-238.33,1021.78 Z" fill="#fbe08a"/><path d="M300,430 L-332.91,919.31 L-408.26,801.97 Z" fill="#fbe08a"/><path d="M300,430 L-462.09,673.34 L-492.77,537.3 Z" fill="#fbe08a"/><path d="M300,430 L-499.36,398.01 L-481.66,259.69 Z" fill="#fbe08a"/><path d="M300,430 L-440.21,126.54 L-376.27,2.61 Z" fill="#fbe08a"/><path d="M300,430 L-291.78,-108.33 L-189.31,-202.91 Z" fill="#fbe08a"/><path d="M300,430 L-71.97,-278.26 L56.66,-332.09 Z" fill="#fbe08a"/><path d="M300,430 L192.7,-362.77 L331.99,-369.36 Z" fill="#fbe08a"/><path d="M300,430 L470.31,-351.66 L603.46,-310.21 Z" fill="#fbe08a"/><path d="M300,430 L727.39,-246.27 L838.33,-161.78 Z" fill="#fbe08a"/><path d="M300,430 L932.91,-59.31 L1008.26,58.03 Z" fill="#fbe08a"/><path d="M300,430 L1062.09,186.66 L1092.77,322.7 Z" fill="#fbe08a"/></g>
+  <rect width="600" height="900" fill="url(#vig)"/>
+  
+  <rect x="14" y="14" width="572" height="872" fill="none" stroke="#e8bd4a" stroke-width="7"/>
+  <rect x="28" y="28" width="544" height="844" fill="none" stroke="#e8bd4a" stroke-width="1.6"/>
+  <path d="M28,4 L52,28 L28,52 L4,28 Z" fill="#e8bd4a" stroke="#1c1206" stroke-width="1.6"/><path d="M28,18 L38,28 L28,38 L18,28 Z" fill="#9c2b3a" stroke="#1c1206" stroke-width="1.2"/><path d="M572,4 L596,28 L572,52 L548,28 Z" fill="#e8bd4a" stroke="#1c1206" stroke-width="1.6"/><path d="M572,18 L582,28 L572,38 L562,28 Z" fill="#9c2b3a" stroke="#1c1206" stroke-width="1.2"/><path d="M28,848 L52,872 L28,896 L4,872 Z" fill="#e8bd4a" stroke="#1c1206" stroke-width="1.6"/><path d="M28,862 L38,872 L28,882 L18,872 Z" fill="#9c2b3a" stroke="#1c1206" stroke-width="1.2"/><path d="M572,848 L596,872 L572,896 L548,872 Z" fill="#e8bd4a" stroke="#1c1206" stroke-width="1.6"/><path d="M572,862 L582,872 L572,882 L562,872 Z" fill="#9c2b3a" stroke="#1c1206" stroke-width="1.2"/>
+
+  <!-- header plaque -->
+  <path d="M70,62 H530 L548,84 L530,106 H70 L52,84 Z" fill="#f4ead0" stroke="#e8bd4a" stroke-width="4"/>
+  <text x="300" y="93" text-anchor="middle" font-family="Cinzel, Georgia, 'Times New Roman', serif" font-weight="700" font-size="24" fill="#251650" textLength="410" lengthAdjust="spacingAndGlyphs">BY ORDER OF THE GILDED CROWN</text>
+  <text x="300" y="134" text-anchor="middle" font-family="Cinzel, Georgia, 'Times New Roman', serif" font-weight="700" font-size="13" fill="#e8bd4a" textLength="180" lengthAdjust="spacingAndGlyphs" letter-spacing="3">COTTAGE CON</text>
+
+  
+  <g transform="translate(86,168)">
+    <path d="M-30,0 H30 V246 L0,214 L-30,246 Z" fill="#9c2b3a" stroke="#e8bd4a" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M-38,0 H38" stroke="#e8bd4a" stroke-width="7" stroke-linecap="round"/>
+    <path d="M0,34 L13,52 L0,70 L-13,52 Z" fill="#fbe08a" stroke="#1c1206" stroke-width="1.5"/><path d="M0,90 L13,108 L0,126 L-13,108 Z" fill="#fbe08a" stroke="#1c1206" stroke-width="1.5"/><path d="M0,146 L13,164 L0,182 L-13,164 Z" fill="#fbe08a" stroke="#1c1206" stroke-width="1.5"/>
+  </g>
+  
+  <g transform="translate(514,168)">
+    <path d="M-30,0 H30 V246 L0,214 L-30,246 Z" fill="#9c2b3a" stroke="#e8bd4a" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M-38,0 H38" stroke="#e8bd4a" stroke-width="7" stroke-linecap="round"/>
+    <path d="M0,34 L13,52 L0,70 L-13,52 Z" fill="#fbe08a" stroke="#1c1206" stroke-width="1.5"/><path d="M0,90 L13,108 L0,126 L-13,108 Z" fill="#fbe08a" stroke="#1c1206" stroke-width="1.5"/><path d="M0,146 L13,164 L0,182 L-13,164 Z" fill="#fbe08a" stroke="#1c1206" stroke-width="1.5"/>
+  </g>
+  
+  <g transform="translate(300,286)">
+    <path d="M-112,0 L-132,-92 L-72,-46 L-54,-112 L0,-58 L54,-112 L72,-46 L132,-92 L112,0 Z" fill="url(#gold)" stroke="#1c1206" stroke-width="4" stroke-linejoin="round"/>
+    <rect x="-116" y="-2" width="232" height="30" rx="6" fill="url(#gold)" stroke="#1c1206" stroke-width="4"/>
+    <circle cx="-132" cy="-98" r="11" fill="#fbe08a" stroke="#1c1206" stroke-width="3"/><circle cx="-54" cy="-118" r="11" fill="#fbe08a" stroke="#1c1206" stroke-width="3"/><circle cx="54" cy="-118" r="11" fill="#fbe08a" stroke="#1c1206" stroke-width="3"/><circle cx="132" cy="-98" r="11" fill="#fbe08a" stroke="#1c1206" stroke-width="3"/>
+    <path d="M0,-92 L15,-66 L0,-40 L-15,-66 Z" fill="#9c2b3a" stroke="#1c1206" stroke-width="3"/>
+    <circle cx="-80" cy="13" r="8" fill="#9c2b3a" stroke="#1c1206" stroke-width="2"/><circle cx="-40" cy="13" r="8" fill="#3d2a7a" stroke="#1c1206" stroke-width="2"/><circle cx="0" cy="13" r="8" fill="#9c2b3a" stroke="#1c1206" stroke-width="2"/><circle cx="40" cy="13" r="8" fill="#3d2a7a" stroke="#1c1206" stroke-width="2"/><circle cx="80" cy="13" r="8" fill="#9c2b3a" stroke="#1c1206" stroke-width="2"/>
+  </g>
+
+  <!-- the shield -->
+  <path d="M160,332 H440 V462 C440,548 384,602 300,636 C216,602 160,548 160,462 Z" fill="url(#gold)" stroke="#1c1206" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M178,348 H422 V462 C422,536 374,584 300,616 C226,584 178,536 178,462 Z" fill="#251650" stroke="#1c1206" stroke-width="3" stroke-linejoin="round"/>
+  
+  <g transform="translate(300,472) scale(.88)" fill="#cfc6e4" stroke="#1c1206" stroke-width="2.5" stroke-linejoin="round">
+    <path d="M-84,92 V-6 h14 v14 h12 v-14 h14 v14 h12 v-14 h12 V92 Z"/>
+    <path d="M20,92 V-6 h12 v14 h12 v-14 h14 v14 h12 v-14 h14 V92 Z"/>
+    <path d="M-30,92 V-44 H30 V92 Z"/>
+    <path d="M-40,-44 L0,-100 L40,-44 Z" fill="#9c2b3a"/>
+    <path d="M0,-100 V-124 l26,8 l-26,8" fill="#e8bd4a"/>
+    <path d="M-16,92 V56 a16,16 0 0 1 32,0 V92 Z" fill="#251650"/>
+    <g fill="#e8bd4a" stroke="none"><rect x="-7" y="-24" width="14" height="24" rx="7"/><rect x="-62" y="30" width="11" height="19" rx="5"/><rect x="51" y="30" width="11" height="19" rx="5"/></g>
+  </g>
+
+  <!-- slogan -->
+  <rect x="44" y="660" width="512" height="184" fill="#140b30" opacity=".94" stroke="#e8bd4a" stroke-width="3"/>
+  <rect x="52" y="668" width="496" height="168" fill="none" stroke="#e8bd4a" stroke-width="1" opacity=".7"/>
+  <text x="300" y="729" text-anchor="middle" font-family="Cinzel, Georgia, 'Times New Roman', serif" font-weight="700" font-size="64" fill="#f4ead0" textLength="420" lengthAdjust="spacingAndGlyphs">ONE CROWN</text>
+  <text x="300" y="791" text-anchor="middle" font-family="Cinzel, Georgia, 'Times New Roman', serif" font-weight="700" font-size="64" fill="#e8bd4a" textLength="420" lengthAdjust="spacingAndGlyphs">ONE PEACE</text>
+  <text x="300" y="822" text-anchor="middle" font-family="Cinzel, Georgia, 'Times New Roman', serif" font-weight="700" font-size="15" fill="#cfc6e4" textLength="440" lengthAdjust="spacingAndGlyphs">Bring whispers from the corridors to a loyal servant of the throne.</text>
+  <text x="300" y="862" text-anchor="middle" font-family="Cinzel, Georgia, 'Times New Roman', serif" font-weight="700" font-size="11" fill="#f4ead0" opacity=".85" textLength="300" lengthAdjust="spacingAndGlyphs">SEALED WITH THE GREAT SEAL OF THE REALM</text>
+  <rect width="600" height="900" filter="url(#grain)" opacity=".45" style="mix-blend-mode:multiply" pointer-events="none"/>
+</svg>

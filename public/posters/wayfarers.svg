@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 900" width="600" height="900" role="img" aria-labelledby="t d">
+<title id="t">The Wayfarers' Guild: Every Road Has a Price</title>
+<desc id="d">Fantasy propaganda poster for the Wayfarers' Guild: a large compass rose over a winding road at dusk, with two hanging lanterns and stacks of gold coins.</desc>
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4b2140"/><stop offset=".55" stop-color="#d96f32"/><stop offset="1" stop-color="#f6b65a"/></linearGradient>
+  <radialGradient id="vig" cx="50%" cy="50%" r="75%"><stop offset=".6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".45"/></radialGradient>
+  <filter id="grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="7" result="n"/><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncA type="table" tableValues="0 0.22"/></feComponentTransfer></filter></defs>
+
+  <rect width="600" height="900" fill="url(#bg)"/>
+  <!-- the road over the hills -->
+  <path d="M0,540 C90,486 170,520 250,548 C330,500 440,478 600,532 V900 H0 Z" fill="#7a3527"/>
+  <path d="M0,600 C140,560 230,590 300,566 C400,540 490,600 600,588 V900 H0 Z" fill="#4d2119"/>
+  <path d="M296,566 C336,590 244,610 262,632 C284,660 214,668 176,690 L420,690 C388,666 318,660 318,636 C318,614 362,594 306,566 Z" fill="#f1ddb0" stroke="#2a1710" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M302,580 C320,600 282,618 290,636 C298,658 292,672 296,688" stroke="#7a3527" stroke-width="3" stroke-dasharray="12 10" fill="none"/>
+  <rect width="600" height="900" fill="url(#vig)"/>
+  
+  <rect x="14" y="14" width="572" height="872" fill="none" stroke="#d9a441" stroke-width="7"/>
+  <rect x="28" y="28" width="544" height="844" fill="none" stroke="#d9a441" stroke-width="1.6"/>
+  <path d="M28,4 L52,28 L28,52 L4,28 Z" fill="#d9a441" stroke="#2a1710" stroke-width="1.6"/><path d="M28,18 L38,28 L28,38 L18,28 Z" fill="#2f7d78" stroke="#2a1710" stroke-width="1.2"/><path d="M572,4 L596,28 L572,52 L548,28 Z" fill="#d9a441" stroke="#2a1710" stroke-width="1.6"/><path d="M572,18 L582,28 L572,38 L562,28 Z" fill="#2f7d78" stroke="#2a1710" stroke-width="1.2"/><path d="M28,848 L52,872 L28,896 L4,872 Z" fill="#d9a441" stroke="#2a1710" stroke-width="1.6"/><path d="M28,862 L38,872 L28,882 L18,872 Z" fill="#2f7d78" stroke="#2a1710" stroke-width="1.2"/><path d="M572,848 L596,872 L572,896 L548,872 Z" fill="#d9a441" stroke="#2a1710" stroke-width="1.6"/><path d="M572,862 L582,872 L572,882 L562,872 Z" fill="#2f7d78" stroke="#2a1710" stroke-width="1.2"/>
+
+  <!-- header -->
+  <path d="M52,60 H548 L530,86 L548,112 H52 L70,86 Z" fill="#2a1710" stroke="#d9a441" stroke-width="4" stroke-linejoin="round"/>
+  <text x="300" y="96" text-anchor="middle" font-family="Cinzel, Georgia, 'Times New Roman', serif" font-weight="700" font-size="28" fill="#f1ddb0" textLength="420" lengthAdjust="spacingAndGlyphs">THE WAYFARERS' GUILD</text>
+  <text x="300" y="138" text-anchor="middle" font-family="Cinzel, Georgia, 'Times New Roman', serif" font-weight="700" font-size="13" fill="#f1ddb0" textLength="180" lengthAdjust="spacingAndGlyphs" letter-spacing="3">COTTAGE CON</text>
+
+  
+  <g transform="translate(74,150)">
+    <path d="M0,0 V52" stroke="#2a1710" stroke-width="3" stroke-dasharray="7 4"/>
+    <circle cx="0" cy="92" r="46" fill="#f6b65a" opacity=".28"/>
+    <path d="M-22,66 L0,50 L22,66 Z" fill="#2a1710"/>
+    <rect x="-18" y="66" width="36" height="48" rx="5" fill="#f6b65a" stroke="#2a1710" stroke-width="4"/>
+    <path d="M0,66 V114 M-18,90 H18" stroke="#2a1710" stroke-width="2.4"/>
+    <rect x="-22" y="114" width="44" height="9" rx="3" fill="#2a1710"/>
+  </g>
+  
+  <g transform="translate(526,150)">
+    <path d="M0,0 V52" stroke="#2a1710" stroke-width="3" stroke-dasharray="7 4"/>
+    <circle cx="0" cy="92" r="46" fill="#f6b65a" opacity=".28"/>
+    <path d="M-22,66 L0,50 L22,66 Z" fill="#2a1710"/>
+    <rect x="-18" y="66" width="36" height="48" rx="5" fill="#f6b65a" stroke="#2a1710" stroke-width="4"/>
+    <path d="M0,66 V114 M-18,90 H18" stroke="#2a1710" stroke-width="2.4"/>
+    <rect x="-22" y="114" width="44" height="9" rx="3" fill="#2a1710"/>
+  </g>
+  
+  <g transform="translate(300,354)">
+    <circle r="150" fill="#f1ddb0" stroke="#2a1710" stroke-width="5"/>
+    <circle r="132" fill="none" stroke="#2a1710" stroke-width="2"/>
+    <path d="M134,0 L148,0" stroke="#2a1710" stroke-width="2"/><path d="M138.8,18.27 L146.73,19.32" stroke="#2a1710" stroke-width="2"/><path d="M135.23,36.23 L142.96,38.31" stroke="#2a1710" stroke-width="2"/><path d="M129.34,53.58 L136.73,56.64" stroke="#2a1710" stroke-width="2"/><path d="M116.05,67 L128.17,74" stroke="#2a1710" stroke-width="2"/><path d="M111.07,85.23 L117.42,90.1" stroke="#2a1710" stroke-width="2"/><path d="M98.99,98.99 L104.65,104.65" stroke="#2a1710" stroke-width="2"/><path d="M85.23,111.07 L90.1,117.42" stroke="#2a1710" stroke-width="2"/><path d="M67,116.05 L74,128.17" stroke="#2a1710" stroke-width="2"/><path d="M53.58,129.34 L56.64,136.73" stroke="#2a1710" stroke-width="2"/><path d="M36.23,135.23 L38.31,142.96" stroke="#2a1710" stroke-width="2"/><path d="M18.27,138.8 L19.32,146.73" stroke="#2a1710" stroke-width="2"/><path d="M0,134 L0,148" stroke="#2a1710" stroke-width="2"/><path d="M-18.27,138.8 L-19.32,146.73" stroke="#2a1710" stroke-width="2"/><path d="M-36.23,135.23 L-38.31,142.96" stroke="#2a1710" stroke-width="2"/><path d="M-53.58,129.34 L-56.64,136.73" stroke="#2a1710" stroke-width="2"/><path d="M-67,116.05 L-74,128.17" stroke="#2a1710" stroke-width="2"/><path d="M-85.23,111.07 L-90.1,117.42" stroke="#2a1710" stroke-width="2"/><path d="M-98.99,98.99 L-104.65,104.65" stroke="#2a1710" stroke-width="2"/><path d="M-111.07,85.23 L-117.42,90.1" stroke="#2a1710" stroke-width="2"/><path d="M-116.05,67 L-128.17,74" stroke="#2a1710" stroke-width="2"/><path d="M-129.34,53.58 L-136.73,56.64" stroke="#2a1710" stroke-width="2"/><path d="M-135.23,36.23 L-142.96,38.31" stroke="#2a1710" stroke-width="2"/><path d="M-138.8,18.27 L-146.73,19.32" stroke="#2a1710" stroke-width="2"/><path d="M-134,0 L-148,0" stroke="#2a1710" stroke-width="2"/><path d="M-138.8,-18.27 L-146.73,-19.32" stroke="#2a1710" stroke-width="2"/><path d="M-135.23,-36.23 L-142.96,-38.31" stroke="#2a1710" stroke-width="2"/><path d="M-129.34,-53.58 L-136.73,-56.64" stroke="#2a1710" stroke-width="2"/><path d="M-116.05,-67 L-128.17,-74" stroke="#2a1710" stroke-width="2"/><path d="M-111.07,-85.23 L-117.42,-90.1" stroke="#2a1710" stroke-width="2"/><path d="M-98.99,-98.99 L-104.65,-104.65" stroke="#2a1710" stroke-width="2"/><path d="M-85.23,-111.07 L-90.1,-117.42" stroke="#2a1710" stroke-width="2"/><path d="M-67,-116.05 L-74,-128.17" stroke="#2a1710" stroke-width="2"/><path d="M-53.58,-129.34 L-56.64,-136.73" stroke="#2a1710" stroke-width="2"/><path d="M-36.23,-135.23 L-38.31,-142.96" stroke="#2a1710" stroke-width="2"/><path d="M-18.27,-138.8 L-19.32,-146.73" stroke="#2a1710" stroke-width="2"/><path d="M0,-134 L0,-148" stroke="#2a1710" stroke-width="2"/><path d="M18.27,-138.8 L19.32,-146.73" stroke="#2a1710" stroke-width="2"/><path d="M36.23,-135.23 L38.31,-142.96" stroke="#2a1710" stroke-width="2"/><path d="M53.58,-129.34 L56.64,-136.73" stroke="#2a1710" stroke-width="2"/><path d="M67,-116.05 L74,-128.17" stroke="#2a1710" stroke-width="2"/><path d="M85.23,-111.07 L90.1,-117.42" stroke="#2a1710" stroke-width="2"/><path d="M98.99,-98.99 L104.65,-104.65" stroke="#2a1710" stroke-width="2"/><path d="M111.07,-85.23 L117.42,-90.1" stroke="#2a1710" stroke-width="2"/><path d="M116.05,-67 L128.17,-74" stroke="#2a1710" stroke-width="2"/><path d="M129.34,-53.58 L136.73,-56.64" stroke="#2a1710" stroke-width="2"/><path d="M135.23,-36.23 L142.96,-38.31" stroke="#2a1710" stroke-width="2"/><path d="M138.8,-18.27 L146.73,-19.32" stroke="#2a1710" stroke-width="2"/>
+    <circle r="104" fill="#f6b65a" opacity=".55"/>
+    <g transform="rotate(45)"><path d="M0,-116 L-20,0 L0,0 Z" fill="#f1ddb0"/><path d="M0,-116 L20,0 L0,0 Z" fill="#2f7d78"/><path d="M0,-116 L20,0 L0,0 L-20,0 Z" fill="none" stroke="#2a1710" stroke-width="2.5" stroke-linejoin="round"/></g><g transform="rotate(135)"><path d="M0,-116 L-20,0 L0,0 Z" fill="#f1ddb0"/><path d="M0,-116 L20,0 L0,0 Z" fill="#2f7d78"/><path d="M0,-116 L20,0 L0,0 L-20,0 Z" fill="none" stroke="#2a1710" stroke-width="2.5" stroke-linejoin="round"/></g><g transform="rotate(225)"><path d="M0,-116 L-20,0 L0,0 Z" fill="#f1ddb0"/><path d="M0,-116 L20,0 L0,0 Z" fill="#2f7d78"/><path d="M0,-116 L20,0 L0,0 L-20,0 Z" fill="none" stroke="#2a1710" stroke-width="2.5" stroke-linejoin="round"/></g><g transform="rotate(315)"><path d="M0,-116 L-20,0 L0,0 Z" fill="#f1ddb0"/><path d="M0,-116 L20,0 L0,0 Z" fill="#2f7d78"/><path d="M0,-116 L20,0 L0,0 L-20,0 Z" fill="none" stroke="#2a1710" stroke-width="2.5" stroke-linejoin="round"/></g>
+    <g transform="rotate(0)"><path d="M0,-166 L-28,0 L0,0 Z" fill="#f1ddb0"/><path d="M0,-166 L28,0 L0,0 Z" fill="#2f7d78"/><path d="M0,-166 L28,0 L0,0 L-28,0 Z" fill="none" stroke="#2a1710" stroke-width="2.5" stroke-linejoin="round"/></g><g transform="rotate(90)"><path d="M0,-166 L-28,0 L0,0 Z" fill="#f1ddb0"/><path d="M0,-166 L28,0 L0,0 Z" fill="#2f7d78"/><path d="M0,-166 L28,0 L0,0 L-28,0 Z" fill="none" stroke="#2a1710" stroke-width="2.5" stroke-linejoin="round"/></g><g transform="rotate(180)"><path d="M0,-166 L-28,0 L0,0 Z" fill="#f1ddb0"/><path d="M0,-166 L28,0 L0,0 Z" fill="#2f7d78"/><path d="M0,-166 L28,0 L0,0 L-28,0 Z" fill="none" stroke="#2a1710" stroke-width="2.5" stroke-linejoin="round"/></g><g transform="rotate(270)"><path d="M0,-166 L-28,0 L0,0 Z" fill="#f1ddb0"/><path d="M0,-166 L28,0 L0,0 Z" fill="#2f7d78"/><path d="M0,-166 L28,0 L0,0 L-28,0 Z" fill="none" stroke="#2a1710" stroke-width="2.5" stroke-linejoin="round"/></g>
+    <circle r="31" fill="#d9a441" stroke="#2a1710" stroke-width="3"/><circle r="9" fill="#2a1710"/>
+    <text x="0" y="-175" text-anchor="middle" font-family="Cinzel, Georgia, 'Times New Roman', serif" font-weight="700" font-size="22" fill="#f1ddb0">N</text>
+  </g>
+
+  <!-- the going rate -->
+  <g><circle cx="92" cy="628" r="24" fill="#d9a441" stroke="#2a1710" stroke-width="2.5"/><circle cx="92" cy="628" r="16.32" fill="none" stroke="#2a1710" stroke-width="1.4"/><path d="M92,617.2 L99.68,628 L92,638.8 L84.32,628 Z" fill="#f1ddb0"/></g><g><circle cx="122" cy="646" r="24" fill="#d9a441" stroke="#2a1710" stroke-width="2.5"/><circle cx="122" cy="646" r="16.32" fill="none" stroke="#2a1710" stroke-width="1.4"/><path d="M122,635.2 L129.68,646 L122,656.8 L114.32,646 Z" fill="#f1ddb0"/></g><g><circle cx="84" cy="660" r="24" fill="#d9a441" stroke="#2a1710" stroke-width="2.5"/><circle cx="84" cy="660" r="16.32" fill="none" stroke="#2a1710" stroke-width="1.4"/><path d="M84,649.2 L91.68,660 L84,670.8 L76.32,660 Z" fill="#f1ddb0"/></g>
+  <g><circle cx="508" cy="628" r="24" fill="#d9a441" stroke="#2a1710" stroke-width="2.5"/><circle cx="508" cy="628" r="16.32" fill="none" stroke="#2a1710" stroke-width="1.4"/><path d="M508,617.2 L515.68,628 L508,638.8 L500.32,628 Z" fill="#f1ddb0"/></g><g><circle cx="478" cy="646" r="24" fill="#d9a441" stroke="#2a1710" stroke-width="2.5"/><circle cx="478" cy="646" r="16.32" fill="none" stroke="#2a1710" stroke-width="1.4"/><path d="M478,635.2 L485.68,646 L478,656.8 L470.32,646 Z" fill="#f1ddb0"/></g><g><circle cx="516" cy="660" r="24" fill="#d9a441" stroke="#2a1710" stroke-width="2.5"/><circle cx="516" cy="660" r="16.32" fill="none" stroke="#2a1710" stroke-width="1.4"/><path d="M516,649.2 L523.68,660 L516,670.8 L508.32,660 Z" fill="#f1ddb0"/></g>
+
+  <!-- slogan -->
+  <rect x="44" y="690" width="512" height="154" fill="#f1ddb0" stroke="#2a1710" stroke-width="5"/>
+  <rect x="54" y="700" width="492" height="134" fill="none" stroke="#2f7d78" stroke-width="2"/>
+  <text x="300" y="754" text-anchor="middle" font-family="Cinzel, Georgia, 'Times New Roman', serif" font-weight="700" font-size="36" fill="#2a1710" textLength="450" lengthAdjust="spacingAndGlyphs">EVERY ROAD HAS A PRICE</text>
+  <text x="300" y="814" text-anchor="middle" font-family="Cinzel, Georgia, 'Times New Roman', serif" font-weight="700" font-size="44" fill="#2f7d78" textLength="450" lengthAdjust="spacingAndGlyphs">WE WALK THEM ALL</text>
+  <text x="300" y="862" text-anchor="middle" font-family="Cinzel, Georgia, 'Times New Roman', serif" font-weight="700" font-size="11" fill="#f1ddb0" textLength="300" lengthAdjust="spacingAndGlyphs">NO BANNER · NO BORDER · FAIR COIN</text>
+  <rect width="600" height="900" filter="url(#grain)" opacity=".45" style="mix-blend-mode:multiply" pointer-events="none"/>
+</svg>
